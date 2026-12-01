@@ -11,3 +11,4 @@ export * from "./diff.js";
 export * from "./patch.js";
 export * from "./migrate.js";
 export * from "./examples/crowdfund.js";
+export * from "./text.js";

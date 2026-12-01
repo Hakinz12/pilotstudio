@@ -31,8 +31,10 @@ export function Preview({ app, wallet }: { app: RuntimeApp; wallet: WalletState 
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
 
-  // If the app changes (a new blueprint), go back to its home page.
-  useEffect(() => setPath(app.homeRoute), [app]);
+  // When the blueprint is edited, stay on the current page; go home only if that page no longer exists.
+  useEffect(() => {
+    setPath((current) => (matchRoute(app, current) ? current : app.homeRoute));
+  }, [app]);
 
   const match = useMemo(() => matchRoute(app, path), [app, path]);
   const routeKey = JSON.stringify(match?.params ?? {});
