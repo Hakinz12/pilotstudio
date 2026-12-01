@@ -19,6 +19,17 @@ const prim = (kind: string, v: Record<string, unknown>) => ({ T: { "@type": "/gn
 const str = (s: string) => prim("16", { V: { "@type": "/gno.StringValue", value: s } });
 
 describe("decodeTypedValues (shapes from the Gno docs)", () => {
+  it("reads the real Onyx response for CampaignCount() (wrapped in results, int, little-endian N)", () => {
+    // Captured from rpc.onyx.testnets.gno.land on 1 Dec 2026.
+    const real = JSON.parse('{"results":[{"T":{"@type":"/gno.PrimitiveType","value":"32"},"N":"AQAAAAAAAAA="}]}');
+    expect(decodeTypedValues(real)).toEqual([1]);
+  });
+
+  it("rejects a response that has neither a list nor results", () => {
+    expect(() => decodeTypedValues({ nope: 1 })).toThrow(GnoDecodeError);
+    expect(() => decodeTypedValues(null)).toThrow(GnoDecodeError);
+  });
+
   it("decodes the documented counter example", () => {
     const doc = [{ T: { "@type": "/gno.PrimitiveType", value: "32" }, V: { "@type": "/gno.StringValue", value: "10" } }];
     expect(decodeTypedValues(doc)).toEqual([10]);

@@ -1,0 +1,400 @@
+import { buildCallTx, formatGnot } from "@pilotstudio/gno-client";
+import {
+  buildPath,
+  buildScope,
+  evaluateCondition,
+  matchRoute,
+  prepareSubmission,
+  type Effect,
+  type RuntimeAction,
+  type RuntimeApp,
+  type RuntimeElement,
+  type RuntimeField,
+  type RuntimeLink,
+  type Source,
+} from "@pilotstudio/runtime";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { runQuery, type QueryOutcome } from "../chain";
+import { CALL_GAS_FEE_UGNOT, CALL_GAS_WANTED } from "../config";
+import type { WalletState } from "../wallet";
+
+type Results = Record<string, QueryOutcome>;
+type Obj = Record<string, unknown>;
+
+const isObj = (v: unknown): v is Obj => v !== null && typeof v === "object" && !Array.isArray(v);
+
+export function Preview({ app, wallet }: { app: RuntimeApp; wallet: WalletState }) {
+  const [path, setPath] = useState(app.homeRoute);
+  const [results, setResults] = useState<Results>({});
+  const [state] = useState<Record<string, unknown>>({});
+  const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string; hash?: string }>();
+  const [busy, setBusy] = useState(false);
+  const [tick, setTick] = useState(0);
+
+  // If the app changes (a new blueprint), go back to its home page.
+  useEffect(() => setPath(app.homeRoute), [app]);
+
+  const match = useMemo(() => matchRoute(app, path), [app, path]);
+  const routeKey = JSON.stringify(match?.params ?? {});
+  const pageId = match?.page.id;
+
+  // Load the page's queries whenever the page, its route parameters or a refresh changes.
+  const latest = useRef(0);
+  useEffect(() => {
+    if (!match) return;
+    const run = ++latest.current;
+    const route = match.params;
+    setResults({});
+    for (const queryId of match.page.queryIds) {
+      const query = app.queries[queryId];
+      if (!query) continue;
+      void runQuery(query, { route, state }).then((outcome) => {
+        if (run === latest.current) setResults((prev) => ({ ...prev, [queryId]: outcome }));
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [app, pageId, routeKey, tick]);
+
+  const go = useCallback((route: string) => {
+    try {
+      setPath(buildPath(route, match?.params ?? {}));
+      setNotice(undefined);
+    } catch {
+      setNotice({ kind: "error", text: "That link needs a value this page does not have." });
+    }
+  }, [match]);
+
+  const applyEffects = useCallback((effects: Effect[]) => {
+    for (const effect of effects) {
+      if (effect.type === "navigate") go(effect.route);
+      else setTick((t) => t + 1);
+    }
+  }, [go]);
+
+  const execute = useCallback(
+    async (action: RuntimeAction, values: Record<string, string | boolean | undefined>, fields: RuntimeField[], onSuccess: Effect[], onError: Effect[]): Promise<Record<string, string> | undefined> => {
+      const prepared = prepareSubmission(action, fields, values, { route: match?.params ?? {}, state });
+      if (!prepared.ok) {
+        if (Object.keys(prepared.fieldErrors).length === 0) setNotice({ kind: "error", text: "Some values are missing." });
+        return prepared.fieldErrors;
+      }
+      if (!wallet.address) {
+        setNotice({ kind: "error", text: "Connect your wallet first." });
+        return undefined;
+      }
+      setBusy(true);
+      setNotice(undefined);
+      try {
+        const tx = buildCallTx({
+          caller: wallet.address,
+          realmPath: action.realmPath,
+          functionName: action.functionName,
+          args: prepared.args,
+          ...(prepared.sendUgnot !== undefined ? { sendUgnot: prepared.sendUgnot } : {}),
+          gasFee: CALL_GAS_FEE_UGNOT,
+          gasWanted: CALL_GAS_WANTED,
+        });
+        const hash = await wallet.send(tx);
+        setNotice({ kind: "ok", text: `${action.name} succeeded.`, ...(hash ? { hash } : {}) });
+        applyEffects(onSuccess);
+        setTick((t) => t + 1);
+      } catch (error) {
+        setNotice({ kind: "error", text: error instanceof Error && error.message ? error.message : `${action.name} failed.` });
+        applyEffects(onError);
+      } finally {
+        setBusy(false);
+      }
+      return undefined;
+    },
+    [match, state, wallet, applyEffects],
+  );
+
+  const scope = useMemo(() => {
+    const plain: Record<string, unknown> = {};
+    for (const [id, outcome] of Object.entries(results)) if (outcome.ok) plain[id] = outcome.value;
+    return buildScope(app, plain, state);
+  }, [app, results, state]);
+
+  const ctx: Ctx = { app, results, scope, wallet, go, execute, busy, refresh: () => setTick((t) => t + 1) };
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-4">
+      <header className="card flex flex-wrap items-center justify-between gap-3">
+        <button className="text-lg font-bold" onClick={() => go(app.homeRoute)}>{app.title}</button>
+        <div className="flex flex-wrap items-center gap-2">{app.chrome.map((el) => <Element key={el.id} el={el} ctx={ctx} />)}</div>
+      </header>
+
+      {notice && (
+        <div role="status" className="card text-sm" style={{ borderColor: notice.kind === "ok" ? "var(--accent)" : "var(--danger)" }}>
+          {notice.text}
+          {notice.hash && (
+            <span className="muted"> Transaction <code>{notice.hash.slice(0, 12)}…</code></span>
+          )}
+        </div>
+      )}
+
+      {!match ? (
+        <div className="card">There is no page for <code>{path}</code>.</div>
+      ) : (
+        <main className="space-y-4">
+          <h2 className="text-xl font-semibold">{match.page.title}</h2>
+          {match.page.body.map((el) => <Element key={el.id} el={el} ctx={ctx} />)}
+        </main>
+      )}
+
+      {app.diagnostics.length > 0 && (
+        <ul className="card text-sm muted list-disc pl-6">
+          {app.diagnostics.map((d, i) => <li key={i}>{d.message}</li>)}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+interface Ctx {
+  app: RuntimeApp;
+  results: Results;
+  scope: Record<string, unknown>;
+  wallet: WalletState;
+  go(route: string): void;
+  execute(action: RuntimeAction, values: Record<string, string | boolean | undefined>, fields: RuntimeField[], onSuccess: Effect[], onError: Effect[]): Promise<Record<string, string> | undefined>;
+  busy: boolean;
+  refresh(): void;
+}
+
+function Element({ el, ctx }: { el: RuntimeElement; ctx: Ctx }) {
+  switch (el.kind) {
+    case "text":
+    case "custom":
+      return <p>{el.label}</p>;
+
+    case "nav":
+      return (
+        <nav className="flex flex-wrap gap-2" aria-label={el.label}>
+          {el.links.map((l) => <button key={l.pageId} className="btn-quiet" onClick={() => ctx.go(l.route)}>{l.label}</button>)}
+        </nav>
+      );
+
+    case "button":
+      return (
+        <div>
+          <button
+            className="btn"
+            disabled={ctx.busy}
+            onClick={() => {
+              if (el.navigateTo) ctx.go(el.navigateTo.route);
+              else if (el.invokeActionId) {
+                const action = ctx.app.actions[el.invokeActionId];
+                if (action) void ctx.execute(action, {}, [], action.onSuccess, action.onError);
+              } else if (el.refreshQueryId) ctx.refresh();
+            }}
+          >
+            {el.label}
+          </button>
+        </div>
+      );
+
+    case "list":
+    case "card":
+      return <ListView el={el} ctx={ctx} />;
+
+    case "display":
+      return <Display el={el} ctx={ctx} />;
+
+    case "wallet":
+      return <WalletButton wallet={ctx.wallet} />;
+
+    case "guard":
+      return ctx.wallet.address ? (
+        <div className="space-y-4">{el.children.map((c) => <Element key={c.id} el={c} ctx={ctx} />)}</div>
+      ) : (
+        <div className="card flex flex-wrap items-center justify-between gap-3">
+          <span>{el.message}</span>
+          <WalletButton wallet={ctx.wallet} />
+        </div>
+      );
+
+    case "condition": {
+      const branch = evaluateCondition(el.test, ctx.scope) ? el.whenTrue : el.whenFalse;
+      return <>{branch.map((c) => <Element key={c.id} el={c} ctx={ctx} />)}</>;
+    }
+
+    case "form":
+      return <FormView el={el} ctx={ctx} />;
+  }
+}
+
+function WalletButton({ wallet }: { wallet: WalletState }) {
+  if (wallet.address) {
+    return (
+      <button className="btn-quiet" title="Disconnect" onClick={wallet.disconnect}>
+        {wallet.address.slice(0, 7)}…{wallet.address.slice(-4)}
+      </button>
+    );
+  }
+  return (
+    <span className="flex flex-col items-end gap-1">
+      <button className="btn" disabled={wallet.connecting} onClick={() => void wallet.connect()}>
+        {wallet.connecting ? "Connecting…" : "Connect Adena"}
+      </button>
+      {wallet.error && <span className="text-xs" style={{ color: "var(--danger)" }}>{wallet.error}</span>}
+    </span>
+  );
+}
+
+function sourceOutcome(source: Source | undefined, ctx: Ctx): QueryOutcome | undefined {
+  if (!source) return undefined;
+  if (source.type === "query") return ctx.results[source.queryId];
+  return { ok: true, value: ctx.scope[source.key] };
+}
+
+function Loading() {
+  return <p className="muted text-sm">Loading from the chain…</p>;
+}
+function Failed({ message }: { message: string }) {
+  return <p className="card text-sm" style={{ borderColor: "var(--danger)" }}>{message}</p>;
+}
+
+function ugnot(value: unknown): string {
+  return typeof value === "number" || typeof value === "string" ? `${formatGnot(value)} GNOT` : "";
+}
+
+function ListView({ el, ctx }: { el: Extract<RuntimeElement, { kind: "list" | "card" }>; ctx: Ctx }) {
+  const out = sourceOutcome(el.source, ctx);
+  if (!out) return <p className="muted">{el.label}</p>;
+  if (!out.ok) return <Failed message={out.message} />;
+  const items = Array.isArray(out.value) ? out.value : out.value === undefined ? [] : [out.value];
+  if (items.length === 0) return <p className="card muted">Nothing here yet.</p>;
+  return (
+    <ul className="space-y-3" aria-label={el.label}>
+      {items.map((item, i) => {
+        const o: Obj = isObj(item) ? item : { value: item };
+        const link = el.itemLink;
+        return (
+          <li key={String(o["id"] ?? i)} className="card">
+            <ItemCard item={o} link={link} ctx={ctx} />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function ItemCard({ item, link, ctx }: { item: Obj; link: RuntimeLink | undefined; ctx: Ctx }) {
+  const title = String(item["title"] ?? item["name"] ?? item["value"] ?? "Untitled");
+  const open = () => {
+    if (!link) return;
+    try {
+      ctx.go(buildPath(link.route, item as Record<string, string | number>));
+    } catch {
+      /* the item lacks a field the link needs */
+    }
+  };
+  return (
+    <div className="space-y-2">
+      <div className="flex items-start justify-between gap-3">
+        <h3 className="font-semibold">{title}</h3>
+        {typeof item["status"] === "string" && <span className="btn-quiet !py-0.5 text-xs">{item["status"]}</span>}
+      </div>
+      {typeof item["description"] === "string" && <p className="muted text-sm">{item["description"]}</p>}
+      {item["goal"] !== undefined && item["raised"] !== undefined && <Progress raised={item["raised"]} goal={item["goal"]} />}
+      {link && <button className="btn-quiet" onClick={open}>Open</button>}
+    </div>
+  );
+}
+
+function Progress({ raised, goal }: { raised: unknown; goal: unknown }) {
+  const r = Number(raised);
+  const g = Number(goal);
+  const pct = g > 0 ? Math.min(100, Math.round((r / g) * 100)) : 0;
+  return (
+    <div>
+      <div className="flex justify-between text-sm"><span>{ugnot(raised)} raised</span><span className="muted">goal {ugnot(goal)}</span></div>
+      <div className="mt-1 h-2 overflow-hidden rounded-full" style={{ background: "var(--line)" }} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+        <div className="h-full" style={{ width: `${pct}%`, background: "var(--accent)" }} />
+      </div>
+    </div>
+  );
+}
+
+function Display({ el, ctx }: { el: Extract<RuntimeElement, { kind: "display" }>; ctx: Ctx }) {
+  const out = sourceOutcome(el.source, ctx);
+  const title = el.title ? <h3 className="font-semibold">{el.title}</h3> : null;
+  if (!out) return <div className="card">{title}<p className="muted text-sm">No data source is connected.</p></div>;
+  if (!out.ok) return <Failed message={out.message} />;
+  if (out.value === undefined) return <div className="card">{title}<Loading /></div>;
+  const value = out.value;
+
+  let body: React.ReactNode;
+  if (el.format === "progress" && isObj(value)) {
+    body = (
+      <div className="space-y-3">
+        {typeof value["title"] === "string" && <p className="text-lg font-semibold">{value["title"]}</p>}
+        {typeof value["description"] === "string" && <p className="muted text-sm">{value["description"]}</p>}
+        <Progress raised={value["raised"]} goal={value["goal"]} />
+        <p className="muted text-sm">
+          {String(value["contributors"] ?? 0)} contributors · status {String(value["status"] ?? "unknown")}
+          {typeof value["secondsRemaining"] === "number" && value["secondsRemaining"] > 0 ? ` · ${Math.ceil(value["secondsRemaining"] / 60)} min left` : ""}
+        </p>
+      </div>
+    );
+  } else if ((el.format === "table" || el.format === "list") && Array.isArray(value)) {
+    const rows = value.filter(isObj);
+    const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))].slice(0, 6);
+    body = (
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead><tr>{cols.map((c) => <th key={c} className="p-1 text-left muted">{c}</th>)}</tr></thead>
+          <tbody>{rows.map((r, i) => <tr key={i}>{cols.map((c) => <td key={c} className="p-1">{String(r[c] ?? "")}</td>)}</tr>)}</tbody>
+        </table>
+      </div>
+    );
+  } else if (typeof value === "string") {
+    body = <div className="whitespace-pre-wrap text-sm">{value}</div>;
+  } else {
+    body = <pre className="overflow-x-auto text-xs">{JSON.stringify(value, null, 2)}</pre>;
+  }
+  return <div className="card space-y-2">{title}{body}</div>;
+}
+
+function FormView({ el, ctx }: { el: Extract<RuntimeElement, { kind: "form" }>; ctx: Ctx }) {
+  const action = el.actionId ? ctx.app.actions[el.actionId] : undefined;
+  const [values, setValues] = useState<Record<string, string | boolean>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  if (!action) return <Failed message={`The form "${el.title}" is not connected to a realm action.`} />;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const fieldErrors = await ctx.execute(action, values, el.fields, el.onSuccess, el.onError);
+    setErrors(fieldErrors ?? {});
+    if (!fieldErrors) setValues({});
+  };
+
+  return (
+    <form className="card space-y-3" onSubmit={submit} noValidate>
+      <h3 className="font-semibold">{el.title}</h3>
+      {el.fields.filter((f) => f.kind !== "hidden").map((f) => (
+        <label key={f.name} className="block space-y-1 text-sm">
+          <span>{f.label}{f.required && f.kind !== "checkbox" ? " *" : ""}</span>
+          {f.kind === "textarea" ? (
+            <textarea className="input" rows={3} value={String(values[f.name] ?? "")} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} />
+          ) : f.kind === "checkbox" ? (
+            <input type="checkbox" checked={values[f.name] === true} onChange={(e) => setValues({ ...values, [f.name]: e.target.checked })} />
+          ) : (
+            <input
+              className="input"
+              type={f.kind === "number" ? "number" : "text"}
+              inputMode={f.kind === "gnot" ? "decimal" : undefined}
+              placeholder={f.kind === "gnot" ? "e.g. 1.5" : undefined}
+              value={String(values[f.name] ?? "")}
+              onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}
+            />
+          )}
+          {errors[f.name] && <span className="text-xs" style={{ color: "var(--danger)" }}>{errors[f.name]}</span>}
+        </label>
+      ))}
+      <button className="btn" type="submit" disabled={ctx.busy}>{ctx.busy ? "Waiting for wallet…" : el.submitLabel}</button>
+    </form>
+  );
+}

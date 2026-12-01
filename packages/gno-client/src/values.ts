@@ -17,10 +17,14 @@ interface TypedValue {
   N?: string;
 }
 
-/** Decodes the array returned by `vm/qeval_json`: one entry per return value, primitives only. */
+/**
+ * Decodes the response of `vm/qeval_json`: one entry per return value, primitives only.
+ * Onyx wraps the list as `{"results":[...]}`; a bare array is accepted too.
+ */
 export function decodeTypedValues(json: unknown): GnoValue[] {
-  if (!Array.isArray(json)) throw new GnoDecodeError("Expected a list of return values.");
-  return json.map(decodeOne);
+  const list = Array.isArray(json) ? json : (json as { results?: unknown } | null)?.results;
+  if (!Array.isArray(list)) throw new GnoDecodeError("Expected a list of return values.");
+  return list.map(decodeOne);
 }
 
 function decodeOne(raw: unknown): GnoValue {

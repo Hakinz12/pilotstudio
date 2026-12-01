@@ -42,7 +42,7 @@ Before deploying, change the module path in **both** places so they agree, then 
 Deploy (single line, works in PowerShell and bash):
 
 ```
-gnokey maketx addpkg -pkgpath "gno.land/r/<g1addr>/crowdfund" -pkgdir . -gas-fee 5000ugnot -gas-wanted 5000000 -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <key>
+gnokey maketx addpkg -pkgpath "gno.land/r/<g1addr>/crowdfund" -pkgdir . -gas-fee 35000ugnot -gas-wanted 35000000 -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <key>
 ```
 
 ## 3. Try it on chain
@@ -68,7 +68,7 @@ gnokey query vm/qeval -data "gno.land/r/<g1addr>/crowdfund.ListJSON()" -remote h
 
 `Withdraw` and `Refund` take `-args <id>` and only succeed after the deadline, under the rules in `crowdfund.gno`.
 
-Gas numbers above are generous starting points from the Gno docs; lower them once you see real `GAS USED`.
+Deploying crowdfund used about 26.6M gas (fee about 28,000 ugnot at 1 ugnot per 1000 gas), so `addpkg` needs `-gas-wanted 35000000`. Calls are much cheaper. Run with `-simulate only` first to see the real figure.
 
 ## Design notes
 
