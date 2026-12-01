@@ -1,5 +1,5 @@
-import { BlueprintError, parseBlueprint } from "@realmpilot/blueprint";
-import { REALM_PATH } from "@realmpilot/gno-client";
+import { BlueprintError, parseBlueprint } from "@pilotstudio/blueprint";
+import { REALM_PATH } from "@pilotstudio/gno-client";
 import { z } from "zod";
 import { catalogForTemplate } from "./catalog.js";
 import { createGeminiAdapter, type GeminiFetch } from "./gemini.js";

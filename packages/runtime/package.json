@@ -1,5 +1,5 @@
 {
-  "name": "@realmpilot/runtime",
+  "name": "@pilotstudio/runtime",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,8 +12,8 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@realmpilot/blueprint": "workspace:*",
-    "@realmpilot/gno-client": "workspace:*"
+    "@pilotstudio/blueprint": "workspace:*",
+    "@pilotstudio/gno-client": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

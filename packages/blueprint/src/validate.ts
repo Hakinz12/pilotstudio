@@ -300,7 +300,7 @@ export function validateBlueprint(input: unknown): ValidationResult {
 
   // ---- network ----
   if (bp.network.chainId === "gnoland-1") {
-    add("warning", "MAINNET_NETWORK", "This blueprint targets Gno.land mainnet. RealmPilot's deploy flow only supports testnets.");
+    add("warning", "MAINNET_NETWORK", "This blueprint targets Gno.land mainnet. PilotStudio's deploy flow only supports testnets.");
   }
 
   return finish(issues);

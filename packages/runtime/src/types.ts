@@ -1,5 +1,5 @@
-import type { NetworkConfig } from "@realmpilot/blueprint";
-import type { ParamType } from "@realmpilot/gno-client";
+import type { NetworkConfig } from "@pilotstudio/blueprint";
+import type { ParamType } from "@pilotstudio/gno-client";
 
 /*
  * The runtime model: a Blueprint flattened into exactly what a renderer needs. It contains no

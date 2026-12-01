@@ -1,4 +1,4 @@
-import type { ParamType } from "@realmpilot/gno-client";
+import type { ParamType } from "@pilotstudio/gno-client";
 
 /** What the assistant is allowed to wire a Blueprint to: the real functions of a realm. */
 export interface CatalogFunction {

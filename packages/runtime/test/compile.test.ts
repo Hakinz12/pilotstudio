@@ -5,7 +5,7 @@ import {
   sequentialIds,
   updateEdge,
   type Blueprint,
-} from "@realmpilot/blueprint";
+} from "@pilotstudio/blueprint";
 import { compileBlueprint } from "../src/index.js";
 import { compiled, crowdfund, only, page } from "./helpers.js";
 

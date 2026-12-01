@@ -5,7 +5,7 @@ import {
   validateBlueprint,
   type Blueprint,
   type BlueprintPatch,
-} from "@realmpilot/blueprint";
+} from "@pilotstudio/blueprint";
 import type { Catalog } from "./catalog.js";
 import { buildSystemPrompt } from "./prompt.js";
 import { PROPOSE_TOOL, PROPOSE_TOOL_NAME, patchFromToolArgs } from "./tools.js";

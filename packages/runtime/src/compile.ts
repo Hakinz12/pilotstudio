@@ -9,7 +9,7 @@ import {
   type BlueprintNode,
   type EdgeType,
   type ValidationIssue,
-} from "@realmpilot/blueprint";
+} from "@pilotstudio/blueprint";
 import { scopeKey } from "./eval.js";
 import type {
   Diagnostic,

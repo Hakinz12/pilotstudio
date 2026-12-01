@@ -1,6 +1,6 @@
 # Realm templates
 
-Two realms that the RealmPilot generators start from:
+Two realms that the PilotStudio generators start from:
 
 | Directory | What it is |
 |---|---|

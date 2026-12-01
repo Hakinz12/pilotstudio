@@ -6,7 +6,7 @@ import {
   sortedEdges,
   sortedNodes,
   type Blueprint,
-} from "@realmpilot/blueprint";
+} from "@pilotstudio/blueprint";
 import type { Catalog } from "./catalog.js";
 
 const MAX_PROPS_CHARS = 700;

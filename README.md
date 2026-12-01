@@ -1,4 +1,4 @@
-# RealmPilot Studio
+# PilotStudio
 
 An AI-assisted development environment for Gno.land apps. Three ways to build (natural language, an editable visual architecture, and a code editor) all operate on one shared **Application Blueprint**.
 
@@ -27,7 +27,7 @@ Requires Node 22 and pnpm 10.
 ## Blueprint engine in 30 seconds
 
 ```ts
-import { createBlueprint, applyBlueprintPatch, validateBlueprint, serializeBlueprint } from "@realmpilot/blueprint";
+import { createBlueprint, applyBlueprintPatch, validateBlueprint, serializeBlueprint } from "@pilotstudio/blueprint";
 
 const bp = createBlueprint({ name: "My app" });
 const result = applyBlueprintPatch(bp, {

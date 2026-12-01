@@ -122,13 +122,13 @@ describe("save and load", () => {
     expect(parseBlueprint(JSON.parse(JSON.stringify(bp)))).toEqual(bp);
   });
 
-  it("refuses blueprints from a newer RealmPilot, with a useful message", () => {
+  it("refuses blueprints from a newer PilotStudio, with a useful message", () => {
     const raw = { ...JSON.parse(serializeBlueprint(crowd())), schemaVersion: SCHEMA_VERSION + 1 };
     expect(codeOf(() => parseBlueprint(raw))).toBe("UNSUPPORTED_VERSION");
     try {
       parseBlueprint(raw);
     } catch (e) {
-      expect((e as Error).message).toContain("Update RealmPilot");
+      expect((e as Error).message).toContain("Update PilotStudio");
     }
   });
 

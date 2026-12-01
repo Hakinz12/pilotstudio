@@ -1,4 +1,4 @@
-import { createCrowdfundBlueprint, sequentialIds, type Blueprint } from "@realmpilot/blueprint";
+import { createCrowdfundBlueprint, sequentialIds, type Blueprint } from "@pilotstudio/blueprint";
 import { crowdfundCatalog } from "../src/index.js";
 import type { LlmAdapter, LlmRequest, LlmResponse, Part } from "../src/index.js";
 

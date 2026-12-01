@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyBlueprintPatch } from "@realmpilot/blueprint";
+import { applyBlueprintPatch } from "@pilotstudio/blueprint";
 import { PROPOSE_TOOL, patchFromToolArgs } from "../src/index.js";
 import { aboutProposal, blueprint } from "./helpers.js";
 

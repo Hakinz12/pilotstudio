@@ -1,4 +1,4 @@
-import { createCrowdfundBlueprint, sequentialIds, type Blueprint } from "@realmpilot/blueprint";
+import { createCrowdfundBlueprint, sequentialIds, type Blueprint } from "@pilotstudio/blueprint";
 import { compileBlueprint, type RuntimeApp, type RuntimeElement } from "../src/index.js";
 
 export function crowdfund(): Blueprint {

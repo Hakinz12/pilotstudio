@@ -1,4 +1,4 @@
-import { BlueprintError, EDGE_TYPES, NODE_TYPES, parsePatch, type BlueprintPatch } from "@realmpilot/blueprint";
+import { BlueprintError, EDGE_TYPES, NODE_TYPES, parsePatch, type BlueprintPatch } from "@pilotstudio/blueprint";
 import type { ToolDeclaration } from "./types.js";
 
 export const PROPOSE_TOOL_NAME = "propose_blueprint_changes";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyBlueprintPatch, semanticHash } from "@realmpilot/blueprint";
+import { applyBlueprintPatch, semanticHash } from "@pilotstudio/blueprint";
 import { appendUser, buildSystemPrompt, runAssistantTurn, trimHistory, type Message } from "../src/index.js";
 import { aboutProposal, blueprint, call, catalogs, say, scripted } from "./helpers.js";
 

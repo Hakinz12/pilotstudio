@@ -1,5 +1,5 @@
 {
-  "name": "@realmpilot/assistant",
+  "name": "@pilotstudio/assistant",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,8 +12,8 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@realmpilot/blueprint": "workspace:*",
-    "@realmpilot/gno-client": "workspace:*",
+    "@pilotstudio/blueprint": "workspace:*",
+    "@pilotstudio/gno-client": "workspace:*",
     "zod": "4.6.7"
   },
   "devDependencies": {

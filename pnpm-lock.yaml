@@ -10,10 +10,10 @@ importers:
 
   packages/assistant:
     dependencies:
-      '@realmpilot/blueprint':
+      '@pilotstudio/blueprint':
         specifier: workspace:*
         version: link:../blueprint
-      '@realmpilot/gno-client':
+      '@pilotstudio/gno-client':
         specifier: workspace:*
         version: link:../gno-client
       zod:
@@ -63,10 +63,10 @@ importers:
 
   packages/runtime:
     dependencies:
-      '@realmpilot/blueprint':
+      '@pilotstudio/blueprint':
         specifier: workspace:*
         version: link:../blueprint
-      '@realmpilot/gno-client':
+      '@pilotstudio/gno-client':
         specifier: workspace:*
         version: link:../gno-client
     devDependencies:

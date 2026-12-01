@@ -6,7 +6,7 @@ type RawBlueprint = Record<string, unknown>;
 
 /**
  * Upgrades from version N to N + 1. Add an entry here whenever SCHEMA_VERSION is bumped, so
- * blueprints saved by an older RealmPilot keep opening.
+ * blueprints saved by an older PilotStudio keep opening.
  */
 const MIGRATIONS: Record<number, (raw: RawBlueprint) => RawBlueprint> = {};
 
@@ -23,7 +23,7 @@ export function migrateBlueprint(raw: unknown): RawBlueprint {
   if (version > SCHEMA_VERSION) {
     throw new BlueprintError(
       "UNSUPPORTED_VERSION",
-      `This blueprint uses schema version ${version}, but this RealmPilot only understands up to ${SCHEMA_VERSION}. Update RealmPilot to open it.`,
+      `This blueprint uses schema version ${version}, but this PilotStudio only understands up to ${SCHEMA_VERSION}. Update PilotStudio to open it.`,
       { found: version, supported: SCHEMA_VERSION },
     );
   }

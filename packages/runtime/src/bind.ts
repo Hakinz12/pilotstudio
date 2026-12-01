@@ -1,4 +1,4 @@
-import { ArgError, coerceArg, parseGnot, type GnoArg } from "@realmpilot/gno-client";
+import { ArgError, coerceArg, parseGnot, type GnoArg } from "@pilotstudio/gno-client";
 import type { RuntimeAction, RuntimeField, RuntimeParam } from "./types.js";
 
 export interface BindScope {

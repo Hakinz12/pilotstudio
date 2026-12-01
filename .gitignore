@@ -1,6 +1,6 @@
 node_modules
 dist
-.realmpilot/cache
+.pilotstudio/cache
 *.log
 .env
 .env.*
