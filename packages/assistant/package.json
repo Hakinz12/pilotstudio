@@ -1,0 +1,24 @@
+{
+  "name": "@realmpilot/assistant",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@realmpilot/blueprint": "workspace:*",
+    "@realmpilot/gno-client": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,7 @@
+node_modules
+dist
+.realmpilot/cache
+*.log
+.env
+.env.*
+HANDOFF.md
