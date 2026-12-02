@@ -16,6 +16,8 @@ export interface GeminiOptions {
   fetch?: GeminiFetch;
   baseUrl?: string;
   timeoutMs?: number;
+  /** Called with the provider's own error text (key removed) so the server can log it. */
+  onError?: (info: { status: number; detail: string }) => void;
 }
 
 interface GeminiPart {
@@ -49,7 +51,12 @@ export function createGeminiAdapter(options: GeminiOptions): LlmAdapter {
         });
         status = response.status;
         payload = await response.json().catch(() => undefined);
-        if (!response.ok) throw httpError(status, payload);
+        if (!response.ok) {
+          const text = (payload as { error?: { message?: unknown } } | undefined)?.error?.message;
+          const raw = typeof text === "string" ? text : "";
+          options.onError?.({ status, detail: (options.apiKey.length >= 6 ? raw.split(options.apiKey).join("[key]") : raw).slice(0, 600) });
+          throw httpError(status, payload);
+        }
       } catch (error) {
         if (error instanceof LlmError) throw error;
         const aborted = error instanceof Error && error.name === "AbortError";

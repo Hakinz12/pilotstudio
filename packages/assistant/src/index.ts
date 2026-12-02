@@ -1,5 +1,7 @@
 export * from "./types.js";
 export * from "./gemini.js";
+export * from "./openai.js";
+export * from "./env.js";
 export * from "./catalog.js";
 export * from "./context.js";
 export * from "./prompt.js";

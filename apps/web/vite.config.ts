@@ -9,6 +9,7 @@ import { defineConfig, loadEnv, type Plugin } from "vite";
  */
 function assistantDevServer(env: Record<string, string>): Plugin {
   const limiterState: { limiter?: unknown } = {};
+  let llm: import("@pilotstudio/assistant").LlmAdapter | undefined;
   return {
     name: "pilotstudio-assistant-dev",
     configureServer(server) {
@@ -32,13 +33,13 @@ function assistantDevServer(env: Record<string, string>): Plugin {
         }
         const mod = (await server.ssrLoadModule("@pilotstudio/assistant")) as typeof import("@pilotstudio/assistant");
         limiterState.limiter ??= mod.createRateLimiter({ max: 30, windowMs: 60_000 });
+        // The provider is chosen from the server's environment. Provider error text goes to this terminal only.
+        llm ??= mod.createAdapterFromEnv(env, {
+          onError: (info) => console.error(`[assistant] ${info.provider} returned ${info.status || "a network error"}: ${info.detail}`),
+        });
         const result = await mod.handleAssistantRequest(
           body,
-          {
-            ...(env["GEMINI_API_KEY"] ? { apiKey: env["GEMINI_API_KEY"] } : {}),
-            ...(env["GEMINI_MODEL"] ? { model: env["GEMINI_MODEL"] } : {}),
-            limiter: limiterState.limiter as ReturnType<typeof mod.createRateLimiter>,
-          },
+          { ...(llm ? { llm } : {}), limiter: limiterState.limiter as ReturnType<typeof mod.createRateLimiter> },
           req.socket.remoteAddress ?? "local",
         );
         send(result.status, result.body);
