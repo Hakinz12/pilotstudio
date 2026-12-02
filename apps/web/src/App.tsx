@@ -8,6 +8,7 @@ import { Preview } from "./preview/Preview";
 import { PreviewBoundary } from "./preview/Boundary";
 import { useBlueprint } from "./store";
 import { useWallet } from "./wallet";
+import { playerUrl } from "./player/share";
 
 export function App() {
   const { blueprint, setBlueprint, reset } = useBlueprint();
@@ -16,6 +17,7 @@ export function App() {
   const [wide, setWide] = useState(false);
   const [importing, setImporting] = useState(false);
   const [undo, setUndo] = useState<{ previous: typeof blueprint; text: string }>();
+  const [copied, setCopied] = useState(false);
   const showWide = wide && tab === "canvas";
   const compiled = useMemo(() => compileBlueprint(blueprint), [blueprint]);
 
@@ -27,6 +29,31 @@ export function App() {
           <p className="muted text-xs">{blueprint.name} · {blueprint.network.chainId}</p>
         </div>
         <div className="flex gap-2">
+          <button
+            className="btn"
+            disabled={!compiled.ok}
+            title={compiled.ok ? "Open the finished app in its own tab" : "Fix the blueprint problems first"}
+            onClick={() => void playerUrl(blueprint).then((url) => window.open(url, "_blank", "noopener"))}
+          >
+            Open app
+          </button>
+          <button
+            className="btn-quiet"
+            disabled={!compiled.ok}
+            onClick={() =>
+              void playerUrl(blueprint).then(async (url) => {
+                try {
+                  await navigator.clipboard.writeText(url);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 2000);
+                } catch {
+                  window.prompt("Copy this link:", url);
+                }
+              })
+            }
+          >
+            {copied ? "Link copied" : "Copy app link"}
+          </button>
           <button className="btn-quiet" onClick={() => setImporting(true)}>Import realm</button>
           <button className="btn-quiet" onClick={reset}>Reset example</button>
         </div>

@@ -55,6 +55,8 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   return {
     plugins: [react(), tailwindcss(), assistantDevServer(env)],
+    // Two pages: the studio (index.html) and the finished app it produces (player.html).
+    build: { rollupOptions: { input: { main: "index.html", player: "player.html" } } },
     server: {
       proxy: {
         "/rpc": { target: "https://rpc.onyx.testnets.gno.land", changeOrigin: true, rewrite: () => "/" },
