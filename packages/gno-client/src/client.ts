@@ -1,5 +1,6 @@
 import { abciQuery, GnoRpcError, type AbciOptions } from "./abci.js";
 import { ADDRESS, ArgError, REALM_PATH, buildCallExpr, type GnoArg } from "./args.js";
+import { parseQfuncs, type RealmFunction } from "./funcs.js";
 import { ugnotFromCoins } from "./gnot.js";
 import { GnoDecodeError, decodeTypedValues, parseQevalText, type GnoValue } from "./values.js";
 
@@ -12,6 +13,8 @@ export interface GnoClient {
   readJson(realmPath: string, functionName: string, args?: readonly GnoArg[]): Promise<unknown>;
   /** Native balance in ugnot. */
   balance(address: string): Promise<bigint>;
+  /** Every exported function of a deployed realm, with parameter and result types. */
+  functions(realmPath: string): Promise<RealmFunction[]>;
 }
 
 export function createGnoClient(options: AbciOptions): GnoClient {
@@ -46,6 +49,11 @@ export function createGnoClient(options: AbciOptions): GnoClient {
       } catch {
         throw new GnoDecodeError(`${functionName} returned text that is not valid JSON.`);
       }
+    },
+
+    async functions(realmPath) {
+      if (!REALM_PATH.test(realmPath)) throw new ArgError("realmPath", `"${realmPath}" is not a valid realm path.`);
+      return parseQfuncs(await abciQuery(options, "vm/qfuncs", realmPath));
     },
 
     async balance(address) {

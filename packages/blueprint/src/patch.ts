@@ -55,11 +55,14 @@ export const patchOpSchema = z.discriminatedUnion("op", [
 ]);
 export type PatchOp = z.infer<typeof patchOpSchema>;
 
-export const patchSchema = z.strictObject({ ops: z.array(patchOpSchema).min(1).max(100) });
+/** Patches from the assistant are capped at this many operations; trusted generators can raise it with `maxOps`. */
+export const DEFAULT_MAX_OPS = 100;
+const patchSchemaFor = (maxOps: number) => z.strictObject({ ops: z.array(patchOpSchema).min(1).max(maxOps) });
+export const patchSchema = patchSchemaFor(DEFAULT_MAX_OPS);
 export type BlueprintPatch = z.infer<typeof patchSchema>;
 
-export function parsePatch(input: unknown): BlueprintPatch {
-  const parsed = patchSchema.safeParse(input);
+export function parsePatch(input: unknown, maxOps: number = DEFAULT_MAX_OPS): BlueprintPatch {
+  const parsed = (maxOps === DEFAULT_MAX_OPS ? patchSchema : patchSchemaFor(maxOps)).safeParse(input);
   if (!parsed.success) {
     throw new BlueprintError("PATCH_INVALID", `Invalid patch: ${formatZodIssues(parsed.error).join("; ")}`, {
       issues: formatZodIssues(parsed.error),
@@ -72,6 +75,8 @@ export interface ApplyPatchOptions {
   ids?: IdGenerator;
   /** Reject the patch if the result has any validation error, not just new ones. */
   requireValid?: boolean;
+  /** Raise the operation limit (default 100). For code that builds patches itself, never for assistant output. */
+  maxOps?: number;
 }
 
 export type PatchResult =
@@ -92,7 +97,7 @@ export type PatchResult =
 export function applyBlueprintPatch(bp: Blueprint, input: unknown, options: ApplyPatchOptions = {}): PatchResult {
   let patch: BlueprintPatch;
   try {
-    patch = parsePatch(input);
+    patch = parsePatch(input, options.maxOps);
   } catch (error) {
     if (error instanceof BlueprintError) return { ok: false, error };
     throw error;

@@ -2,6 +2,7 @@ import { compileBlueprint } from "@pilotstudio/runtime";
 import { useMemo, useState } from "react";
 import { Canvas } from "./canvas/Canvas";
 import { Chat } from "./chat/Chat";
+import { ImportDialog } from "./import/ImportDialog";
 import { JsonEditor } from "./editor/JsonEditor";
 import { Preview } from "./preview/Preview";
 import { useBlueprint } from "./store";
@@ -12,6 +13,8 @@ export function App() {
   const wallet = useWallet();
   const [tab, setTab] = useState<"chat" | "canvas" | "json">("chat");
   const [wide, setWide] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [undo, setUndo] = useState<{ previous: typeof blueprint; text: string }>();
   const showWide = wide && tab === "canvas";
   const compiled = useMemo(() => compileBlueprint(blueprint), [blueprint]);
 
@@ -22,8 +25,30 @@ export function App() {
           <h1 className="font-bold">PilotStudio</h1>
           <p className="muted text-xs">{blueprint.name} · {blueprint.network.chainId}</p>
         </div>
-        <button className="btn-quiet" onClick={reset}>Reset example</button>
+        <div className="flex gap-2">
+          <button className="btn-quiet" onClick={() => setImporting(true)}>Import realm</button>
+          <button className="btn-quiet" onClick={reset}>Reset example</button>
+        </div>
       </div>
+
+      {undo && (
+        <div role="status" className="flex items-center justify-between gap-3 border-b px-4 py-2 text-sm" style={{ borderColor: "var(--line)", background: "color-mix(in srgb, var(--accent) 10%, transparent)" }}>
+          <span>{undo.text}. Your previous blueprint was replaced.</span>
+          <span className="flex gap-3">
+            <button className="underline" onClick={() => { setBlueprint(undo.previous); setUndo(undefined); }}>Undo</button>
+            <button className="muted underline" onClick={() => setUndo(undefined)}>Dismiss</button>
+          </span>
+        </div>
+      )}
+      {importing && (
+        <ImportDialog
+          onClose={() => setImporting(false)}
+          onImport={(next, text) => {
+            setUndo({ previous: blueprint, text });
+            setBlueprint(next);
+          }}
+        />
+      )}
 
       <div className={`grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 lg:overflow-hidden ${showWide ? "lg:grid-cols-1" : "lg:grid-cols-2"}`}>
         <section aria-label="Blueprint editor" className="flex min-h-[32rem] min-w-0 flex-col lg:min-h-0">

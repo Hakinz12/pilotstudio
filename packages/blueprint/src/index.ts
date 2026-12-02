@@ -12,3 +12,4 @@ export * from "./patch.js";
 export * from "./migrate.js";
 export * from "./examples/crowdfund.js";
 export * from "./text.js";
+export * from "./fromRealm.js";

@@ -81,7 +81,10 @@ export function prepareSubmission(
   let sendUgnot: bigint | undefined;
   if (action.sendFromField !== undefined && fieldErrors[action.sendFromField] === undefined) {
     const raw = effective[action.sendFromField];
-    if (typeof raw !== "string") {
+    const sendField = fields.find((f) => f.name === action.sendFromField);
+    if (sendField && !sendField.required && (raw === undefined || raw === "")) {
+      // An optional amount left blank means no funds are sent.
+    } else if (typeof raw !== "string") {
       fieldErrors[action.sendFromField] = "Enter an amount.";
     } else {
       try {

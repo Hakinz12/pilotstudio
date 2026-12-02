@@ -9,6 +9,10 @@ type Entry =
   | { kind: "error"; text: string }
   | { kind: "proposal"; proposal: Proposal; status: "pending" | "applied" | "rejected" | "failed"; note?: string };
 
+/** The assistant is told about the demo realm's functions only while the app actually uses that realm. */
+const usesDemoRealm = (bp: Blueprint): boolean =>
+  Object.values(bp.nodes).some((n) => (n.type === "realmQuery" || n.type === "realmAction") && n.props.realmPath === DEFAULT_REALM_PATH);
+
 const SUGGESTIONS = ["What does this app do?", "Add an About page with a link in the menu", "Add a Refund button to the campaign page"];
 
 interface Props {
@@ -38,7 +42,7 @@ export function Chat({ blueprint, onApply }: Props) {
       const response = await fetch("/api/assistant", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ blueprint, history, message, catalogs: [{ template: "crowdfund", realmPath: DEFAULT_REALM_PATH }] }),
+        body: JSON.stringify({ blueprint, history, message, catalogs: usesDemoRealm(blueprint) ? [{ template: "crowdfund", realmPath: DEFAULT_REALM_PATH }] : [] }),
       });
       const data = (await response.json().catch(() => undefined)) as
         | { ok: true; text: string; proposal?: Proposal; history: Message[] }

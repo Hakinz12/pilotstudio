@@ -19,6 +19,8 @@ import { CALL_GAS_FEE_UGNOT, CALL_GAS_WANTED } from "../config";
 import type { WalletState } from "../wallet";
 
 type Results = Record<string, QueryOutcome>;
+/** `ok` is true only when the transaction went through; field errors say which inputs need fixing. */
+type SubmitOutcome = { ok: boolean; fieldErrors?: Record<string, string> };
 type Obj = Record<string, unknown>;
 
 const isObj = (v: unknown): v is Obj => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -74,15 +76,15 @@ export function Preview({ app, wallet }: { app: RuntimeApp; wallet: WalletState 
   }, [go]);
 
   const execute = useCallback(
-    async (action: RuntimeAction, values: Record<string, string | boolean | undefined>, fields: RuntimeField[], onSuccess: Effect[], onError: Effect[]): Promise<Record<string, string> | undefined> => {
+    async (action: RuntimeAction, values: Record<string, string | boolean | undefined>, fields: RuntimeField[], onSuccess: Effect[], onError: Effect[]): Promise<SubmitOutcome> => {
       const prepared = prepareSubmission(action, fields, values, { route: match?.params ?? {}, state });
       if (!prepared.ok) {
         if (Object.keys(prepared.fieldErrors).length === 0) setNotice({ kind: "error", text: "Some values are missing." });
-        return prepared.fieldErrors;
+        return { ok: false, fieldErrors: prepared.fieldErrors };
       }
       if (!wallet.address) {
         setNotice({ kind: "error", text: "Connect your wallet first." });
-        return undefined;
+        return { ok: false };
       }
       setBusy(true);
       setNotice(undefined);
@@ -100,13 +102,14 @@ export function Preview({ app, wallet }: { app: RuntimeApp; wallet: WalletState 
         setNotice({ kind: "ok", text: `${action.name} succeeded.`, ...(hash ? { hash } : {}) });
         applyEffects(onSuccess);
         setTick((t) => t + 1);
+        return { ok: true };
       } catch (error) {
         setNotice({ kind: "error", text: error instanceof Error && error.message ? error.message : `${action.name} failed.` });
         applyEffects(onError);
+        return { ok: false };
       } finally {
         setBusy(false);
       }
-      return undefined;
     },
     [match, state, wallet, applyEffects],
   );
@@ -159,7 +162,7 @@ interface Ctx {
   scope: Record<string, unknown>;
   wallet: WalletState;
   go(route: string): void;
-  execute(action: RuntimeAction, values: Record<string, string | boolean | undefined>, fields: RuntimeField[], onSuccess: Effect[], onError: Effect[]): Promise<Record<string, string> | undefined>;
+  execute(action: RuntimeAction, values: Record<string, string | boolean | undefined>, fields: RuntimeField[], onSuccess: Effect[], onError: Effect[]): Promise<SubmitOutcome>;
   busy: boolean;
   refresh(): void;
 }
@@ -368,9 +371,10 @@ function FormView({ el, ctx }: { el: Extract<RuntimeElement, { kind: "form" }>; 
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const fieldErrors = await ctx.execute(action, values, el.fields, el.onSuccess, el.onError);
-    setErrors(fieldErrors ?? {});
-    if (!fieldErrors) setValues({});
+    const outcome = await ctx.execute(action, values, el.fields, el.onSuccess, el.onError);
+    setErrors(outcome.fieldErrors ?? {});
+    // Keep what the person typed unless the transaction went through.
+    if (outcome.ok) setValues({});
   };
 
   return (
