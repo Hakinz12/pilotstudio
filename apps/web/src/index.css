@@ -58,3 +58,9 @@ body {
 @media (prefers-color-scheme: dark) {
   :root { --tok-key: #7dd3fc; --tok-string: #fdba74; --tok-const: #c4b5fd; }
 }
+
+/* Bigger connection dots: easier to grab, and the dots are how people connect nodes. */
+.react-flow__handle { width: 12px; height: 12px; background: var(--accent); border: 2px solid var(--panel); }
+.react-flow__handle:hover { transform: scale(1.3); }
+.react-flow__handle-connecting { background: var(--danger); }
+.react-flow__handle-valid { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }

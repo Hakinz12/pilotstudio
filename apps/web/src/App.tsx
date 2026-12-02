@@ -1,5 +1,6 @@
 import { compileBlueprint } from "@pilotstudio/runtime";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { Canvas } from "./canvas/Canvas";
 import { JsonEditor } from "./editor/JsonEditor";
 import { Preview } from "./preview/Preview";
 import { useBlueprint } from "./store";
@@ -8,6 +9,9 @@ import { useWallet } from "./wallet";
 export function App() {
   const { blueprint, setBlueprint, reset } = useBlueprint();
   const wallet = useWallet();
+  const [tab, setTab] = useState<"canvas" | "json">("canvas");
+  const [wide, setWide] = useState(false);
+  const showWide = wide && tab === "canvas";
   const compiled = useMemo(() => compileBlueprint(blueprint), [blueprint]);
 
   return (
@@ -20,15 +24,26 @@ export function App() {
         <button className="btn-quiet" onClick={reset}>Reset example</button>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 lg:grid-cols-2 lg:overflow-hidden">
+      <div className={`grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 lg:overflow-hidden ${showWide ? "lg:grid-cols-1" : "lg:grid-cols-2"}`}>
         <section aria-label="Blueprint editor" className="flex min-h-[32rem] min-w-0 flex-col lg:min-h-0">
-          <h2 className="mb-2 text-sm font-semibold">Blueprint (JSON)</h2>
+          <div role="tablist" aria-label="Blueprint views" className="mb-2 flex gap-1">
+            {(["canvas", "json"] as const).map((t) => (
+              <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "btn !py-1" : "btn-quiet !py-1"} onClick={() => setTab(t)}>
+                {t === "canvas" ? "Canvas" : "JSON"}
+              </button>
+            ))}
+            {tab === "canvas" && (
+              <button className="btn-quiet !py-1 ml-auto" aria-pressed={wide} onClick={() => setWide(!wide)}>
+                {wide ? "Show preview" : "Wide canvas"}
+              </button>
+            )}
+          </div>
           <div className="min-h-0 flex-1">
-            <JsonEditor blueprint={blueprint} onApply={setBlueprint} />
+            {tab === "canvas" ? <Canvas blueprint={blueprint} onChange={setBlueprint} /> : <JsonEditor blueprint={blueprint} onApply={setBlueprint} />}
           </div>
         </section>
 
-        <section aria-label="Live preview" className="min-w-0 lg:overflow-y-auto">
+        <section aria-label="Live preview" hidden={showWide} className="min-w-0 lg:overflow-y-auto">
           <h2 className="mb-2 text-sm font-semibold">Live preview</h2>
           {compiled.ok ? (
             <Preview app={compiled.app} wallet={wallet} />
