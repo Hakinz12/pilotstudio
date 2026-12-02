@@ -51,7 +51,7 @@ export function createOpenAiAdapter(options: OpenAiOptions): LlmAdapter {
       } catch (error) {
         if (error instanceof LlmError) throw error;
         const aborted = error instanceof Error && error.name === "AbortError";
-        options.onError?.({ status: 0, detail: aborted ? "timed out" : redact(error instanceof Error ? error.message : String(error), options.apiKey) });
+        options.onError?.({ status: 0, detail: aborted ? "timed out" : redact(describeFetchError(error), options.apiKey) });
         throw new LlmError("unavailable", aborted ? "The AI took too long to answer." : "Could not reach the AI service.");
       } finally {
         clearTimeout(timer);
@@ -171,4 +171,12 @@ function parseArguments(raw: unknown): Record<string, unknown> {
   } catch {
     return {};
   }
+}
+
+/** Node's fetch says only "fetch failed"; the real reason (DNS, timeout, TLS) is in `cause`. */
+function describeFetchError(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const cause = (error as { cause?: { code?: string; message?: string } }).cause;
+  const extra = cause ? ` (${[cause.code, cause.message].filter(Boolean).join(": ")})` : "";
+  return `${error.message}${extra}`;
 }

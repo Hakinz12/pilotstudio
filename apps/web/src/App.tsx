@@ -5,6 +5,7 @@ import { Chat } from "./chat/Chat";
 import { ImportDialog } from "./import/ImportDialog";
 import { JsonEditor } from "./editor/JsonEditor";
 import { Preview } from "./preview/Preview";
+import { PreviewBoundary } from "./preview/Boundary";
 import { useBlueprint } from "./store";
 import { useWallet } from "./wallet";
 
@@ -46,6 +47,8 @@ export function App() {
           onImport={(next, text) => {
             setUndo({ previous: blueprint, text });
             setBlueprint(next);
+            // On narrow windows the preview sits below the editor; bring it into view.
+            setTimeout(() => document.getElementById("live-preview")?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
           }}
         />
       )}
@@ -69,10 +72,10 @@ export function App() {
           </div>
         </section>
 
-        <section aria-label="Live preview" hidden={showWide} className="min-w-0 lg:overflow-y-auto">
+        <section id="live-preview" aria-label="Live preview" hidden={showWide} className="min-w-0 lg:overflow-y-auto">
           <h2 className="mb-2 text-sm font-semibold">Live preview</h2>
           {compiled.ok ? (
-            <Preview app={compiled.app} wallet={wallet} />
+            <PreviewBoundary resetKey={blueprint}><Preview app={compiled.app} wallet={wallet} /></PreviewBoundary>
           ) : (
             <div className="card">
               <h3 className="font-semibold">This blueprint can't be previewed yet</h3>

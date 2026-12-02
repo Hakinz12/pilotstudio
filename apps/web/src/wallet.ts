@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 
 interface AdenaResponse {
   status?: string;
+  type?: string;
   message?: string;
   data?: { address?: string; hash?: string; [key: string]: unknown };
 }
@@ -56,7 +57,9 @@ export function useWallet(): WalletState {
     setError(undefined);
     try {
       const established = await wallet.AddEstablish(SITE_NAME);
-      if (established.status === "failure") throw new WalletError(established.message ?? "The connection was declined.");
+      // Adena reports "already connected" as a failure, but then GetAccount works, so carry on.
+      const already = established.type === "ALREADY_CONNECTED" || /already connected/i.test(established.message ?? "");
+      if (established.status === "failure" && !already) throw new WalletError(established.message ?? "The connection was declined.");
       const account = await wallet.GetAccount();
       const found = account.data?.address;
       if (account.status === "failure" || !found) throw new WalletError(account.message ?? "Could not read the account.");
