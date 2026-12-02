@@ -1,10 +1,11 @@
 # Realm templates
 
-Two realms that the PilotStudio generators start from:
+Three realms that the PilotStudio generators start from:
 
 | Directory | What it is |
 |---|---|
 | `counter/` | The official `gno.land/r/demo/counter` example (Gno repo, Apache-2.0). Smoke test for the toolchain, deployment and wallet path. |
+| `guestbook/` | A tiny public guestbook (sign with a name and message). No funds. A second realm for testing Import realm and for demos. Not yet run: test it with `gno test` first. |
 | `crowdfund/` | All-or-nothing crowdfunding in native GNOT: create a campaign, contribute, owner withdraws if the goal is met after the deadline, contributors refund if it is missed. |
 
 These files target Gno `0.9` as declared in `gnomod.toml`, and were written against the `chain/mainnet` branch of `gnolang/gno` (the code Onyx follows). `crowdfund` passes 7 tests under `gno test` (gno v1.8.0), with `gno fmt` and `gno lint` clean. `counter` has not been run yet. Re-run step 1 after any change.

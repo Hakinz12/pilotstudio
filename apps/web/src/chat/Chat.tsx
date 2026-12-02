@@ -50,7 +50,7 @@ export function Chat({ blueprint, onApply }: Props) {
         | undefined;
       if (!data) throw new Error("The assistant sent an unreadable reply.");
       if (!data.ok) {
-        const hint = /isn.t set up/.test(data.error.message) ? " To use it locally, copy apps/web/env.example to apps/web/.env.local, add your Gemini key and model name, then restart the dev server." : "";
+        const hint = /isn.t set up/.test(data.error.message) ? " Locally: copy apps/web/env.example to apps/web/.env.local, fill in your AI provider settings, then restart the dev server. When hosted: add the LLM_* variables in the host's project settings." : "";
         setEntries((prev) => [...prev, { kind: "error", text: data.error.message + hint }]);
         return;
       }

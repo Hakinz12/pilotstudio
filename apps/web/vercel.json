@@ -1,3 +1,6 @@
 {
+  "buildCommand": "pnpm build",
+  "outputDirectory": "dist",
+  "functions": { "api/assistant.mjs": { "maxDuration": 60 } },
   "rewrites": [{ "source": "/rpc", "destination": "https://rpc.onyx.testnets.gno.land/" }]
 }
