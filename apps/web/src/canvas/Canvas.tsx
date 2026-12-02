@@ -129,7 +129,9 @@ function Inner({ blueprint, onChange }: Props) {
     [blueprint, byNode],
   );
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(derived);
-  useEffect(() => setNodes(derived), [derived, setNodes]);
+  useEffect(() => {
+    setNodes(derived);
+  }, [derived, setNodes]);
 
   const edges = useMemo<Edge[]>(
     () =>

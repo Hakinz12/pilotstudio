@@ -1,18 +1,63 @@
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import { defineConfig } from "vite";
+import type { IncomingMessage } from "node:http";
+import { defineConfig, loadEnv, type Plugin } from "vite";
+
+/**
+ * Serves POST /api/assistant during `vite dev` by running the same request handler that the hosted
+ * function uses. The Gemini key is read here, on the server, from apps/web/.env.local. It never reaches the browser.
+ */
+function assistantDevServer(env: Record<string, string>): Plugin {
+  const limiterState: { limiter?: unknown } = {};
+  return {
+    name: "pilotstudio-assistant-dev",
+    configureServer(server) {
+      server.middlewares.use("/api/assistant", async (req: IncomingMessage, res) => {
+        const send = (status: number, body: unknown) => {
+          res.statusCode = status;
+          res.setHeader("content-type", "application/json");
+          res.end(JSON.stringify(body));
+        };
+        if (req.method !== "POST") return send(405, { ok: false, error: { code: "method", message: "Use POST." } });
+        let raw = "";
+        for await (const chunk of req) {
+          raw += chunk;
+          if (raw.length > 1_000_000) return send(413, { ok: false, error: { code: "too_large", message: "Request too large." } });
+        }
+        let body: unknown;
+        try {
+          body = JSON.parse(raw);
+        } catch {
+          return send(400, { ok: false, error: { code: "bad_request", message: "The request was not valid JSON." } });
+        }
+        const mod = (await server.ssrLoadModule("@pilotstudio/assistant")) as typeof import("@pilotstudio/assistant");
+        limiterState.limiter ??= mod.createRateLimiter({ max: 30, windowMs: 60_000 });
+        const result = await mod.handleAssistantRequest(
+          body,
+          {
+            ...(env["GEMINI_API_KEY"] ? { apiKey: env["GEMINI_API_KEY"] } : {}),
+            ...(env["GEMINI_MODEL"] ? { model: env["GEMINI_MODEL"] } : {}),
+            limiter: limiterState.limiter as ReturnType<typeof mod.createRateLimiter>,
+          },
+          req.socket.remoteAddress ?? "local",
+        );
+        send(result.status, result.body);
+      });
+    },
+  };
+}
 
 // The browser talks to /rpc on our own origin, which is forwarded to the Onyx node. This avoids any
 // dependence on the node's CORS settings. vercel.json does the same forwarding in production.
-export default defineConfig({
-  plugins: [react(), tailwindcss()],
-  server: {
-    proxy: {
-      "/rpc": {
-        target: "https://rpc.onyx.testnets.gno.land",
-        changeOrigin: true,
-        rewrite: () => "/",
+export default defineConfig(({ mode }) => {
+  // The empty prefix loads every variable, including GEMINI_*; only the dev middleware above ever sees them.
+  const env = loadEnv(mode, process.cwd(), "");
+  return {
+    plugins: [react(), tailwindcss(), assistantDevServer(env)],
+    server: {
+      proxy: {
+        "/rpc": { target: "https://rpc.onyx.testnets.gno.land", changeOrigin: true, rewrite: () => "/" },
       },
     },
-  },
+  };
 });

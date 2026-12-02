@@ -1,6 +1,7 @@
 import { compileBlueprint } from "@pilotstudio/runtime";
 import { useMemo, useState } from "react";
 import { Canvas } from "./canvas/Canvas";
+import { Chat } from "./chat/Chat";
 import { JsonEditor } from "./editor/JsonEditor";
 import { Preview } from "./preview/Preview";
 import { useBlueprint } from "./store";
@@ -9,7 +10,7 @@ import { useWallet } from "./wallet";
 export function App() {
   const { blueprint, setBlueprint, reset } = useBlueprint();
   const wallet = useWallet();
-  const [tab, setTab] = useState<"canvas" | "json">("canvas");
+  const [tab, setTab] = useState<"chat" | "canvas" | "json">("chat");
   const [wide, setWide] = useState(false);
   const showWide = wide && tab === "canvas";
   const compiled = useMemo(() => compileBlueprint(blueprint), [blueprint]);
@@ -27,9 +28,9 @@ export function App() {
       <div className={`grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 lg:overflow-hidden ${showWide ? "lg:grid-cols-1" : "lg:grid-cols-2"}`}>
         <section aria-label="Blueprint editor" className="flex min-h-[32rem] min-w-0 flex-col lg:min-h-0">
           <div role="tablist" aria-label="Blueprint views" className="mb-2 flex gap-1">
-            {(["canvas", "json"] as const).map((t) => (
+            {(["chat", "canvas", "json"] as const).map((t) => (
               <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "btn !py-1" : "btn-quiet !py-1"} onClick={() => setTab(t)}>
-                {t === "canvas" ? "Canvas" : "JSON"}
+                {t === "chat" ? "AI chat" : t === "canvas" ? "Canvas" : "JSON"}
               </button>
             ))}
             {tab === "canvas" && (
@@ -39,7 +40,7 @@ export function App() {
             )}
           </div>
           <div className="min-h-0 flex-1">
-            {tab === "canvas" ? <Canvas blueprint={blueprint} onChange={setBlueprint} /> : <JsonEditor blueprint={blueprint} onApply={setBlueprint} />}
+            {tab === "chat" ? <Chat blueprint={blueprint} onApply={setBlueprint} /> : tab === "canvas" ? <Canvas blueprint={blueprint} onChange={setBlueprint} /> : <JsonEditor blueprint={blueprint} onApply={setBlueprint} />}
           </div>
         </section>
 
