@@ -1,3 +1,4 @@
+import { Markdown } from "./Markdown";
 import { buildCallTx, formatGnot } from "@pilotstudio/gno-client";
 import {
   buildPath,
@@ -120,7 +121,7 @@ export function Preview({ app, wallet }: { app: RuntimeApp; wallet: WalletState 
     return buildScope(app, plain, state);
   }, [app, results, state]);
 
-  const ctx: Ctx = { app, results, scope, wallet, go, execute, busy, refresh: () => setTick((t) => t + 1) };
+  const ctx: Ctx = { app, results, scope, wallet, go, execute, busy, path, refresh: () => setTick((t) => t + 1) };
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
@@ -164,6 +165,7 @@ interface Ctx {
   go(route: string): void;
   execute(action: RuntimeAction, values: Record<string, string | boolean | undefined>, fields: RuntimeField[], onSuccess: Effect[], onError: Effect[]): Promise<SubmitOutcome>;
   busy: boolean;
+  path: string;
   refresh(): void;
 }
 
@@ -176,7 +178,7 @@ function Element({ el, ctx }: { el: RuntimeElement; ctx: Ctx }) {
     case "nav":
       return (
         <nav className="flex flex-wrap gap-2" aria-label={el.label}>
-          {el.links.map((l) => <button key={l.pageId} className="btn-quiet" onClick={() => ctx.go(l.route)}>{l.label}</button>)}
+          {el.links.map((l) => <button key={l.pageId} className="pill" aria-current={ctx.path === l.route ? "page" : undefined} onClick={() => ctx.go(l.route)}>{l.label}</button>)}
         </nav>
       );
 
@@ -254,7 +256,12 @@ function sourceOutcome(source: Source | undefined, ctx: Ctx): QueryOutcome | und
 }
 
 function Loading() {
-  return <p className="muted text-sm">Loading from the chain…</p>;
+  return (
+    <div role="status" aria-label="Loading from the chain" className="space-y-2">
+      <div className="skeleton h-4 w-2/3" />
+      <div className="skeleton h-4 w-1/2" />
+    </div>
+  );
 }
 function Failed({ message }: { message: string }) {
   return <p className="card text-sm" style={{ borderColor: "var(--danger)" }}>{message}</p>;
@@ -269,14 +276,14 @@ function ListView({ el, ctx }: { el: Extract<RuntimeElement, { kind: "list" | "c
   if (!out) return <p className="muted">{el.label}</p>;
   if (!out.ok) return <Failed message={out.message} />;
   const items = Array.isArray(out.value) ? out.value : out.value === undefined ? [] : [out.value];
-  if (items.length === 0) return <p className="card muted">Nothing here yet.</p>;
+  if (items.length === 0) return <p className="card muted py-8 text-center text-sm">Nothing here yet.</p>;
   return (
     <ul className="space-y-3" aria-label={el.label}>
       {items.map((item, i) => {
         const o: Obj = isObj(item) ? item : { value: item };
         const link = el.itemLink;
         return (
-          <li key={String(o["id"] ?? i)} className="card">
+          <li key={String(o["id"] ?? i)} className="card card-hover">
             <ItemCard item={o} link={link} ctx={ctx} />
           </li>
         );
@@ -299,13 +306,22 @@ function ItemCard({ item, link, ctx }: { item: Obj; link: RuntimeLink | undefine
     <div className="space-y-2">
       <div className="flex items-start justify-between gap-3">
         <h3 className="font-semibold">{title}</h3>
-        {typeof item["status"] === "string" && <span className="btn-quiet !py-0.5 text-xs">{item["status"]}</span>}
+        {typeof item["status"] === "string" && <span className="badge" data-tone={tone(item["status"])}>{item["status"]}</span>}
       </div>
       {typeof item["description"] === "string" && <p className="muted text-sm">{item["description"]}</p>}
       {item["goal"] !== undefined && item["raised"] !== undefined && <Progress raised={item["raised"]} goal={item["goal"]} />}
       {link && <button className="btn-quiet" onClick={open}>Open</button>}
     </div>
   );
+}
+
+/** Colour for a status word, by what it usually means. Unknown words stay neutral. */
+function tone(status: string): "good" | "bad" | "live" | "neutral" {
+  const s = status.toLowerCase();
+  if (/(success|funded|complete|paid|withdrawn)/.test(s)) return "good";
+  if (/(fail|expired|refund|cancel|closed)/.test(s)) return "bad";
+  if (/(active|open|live|pending)/.test(s)) return "live";
+  return "neutral";
 }
 
 function Progress({ raised, goal }: { raised: unknown; goal: unknown }) {
@@ -315,8 +331,8 @@ function Progress({ raised, goal }: { raised: unknown; goal: unknown }) {
   return (
     <div>
       <div className="flex justify-between text-sm"><span>{ugnot(raised)} raised</span><span className="muted">goal {ugnot(goal)}</span></div>
-      <div className="mt-1 h-2 overflow-hidden rounded-full" style={{ background: "var(--line)" }} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-        <div className="h-full" style={{ width: `${pct}%`, background: "var(--accent)" }} />
+      <div className="mt-1.5 h-2.5 overflow-hidden rounded-full" style={{ background: "var(--line)" }} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+        <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${pct}%`, background: "linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #7c6cf0))" }} />
       </div>
     </div>
   );
@@ -337,8 +353,9 @@ function Display({ el, ctx }: { el: Extract<RuntimeElement, { kind: "display" }>
         {typeof value["title"] === "string" && <p className="text-lg font-semibold">{value["title"]}</p>}
         {typeof value["description"] === "string" && <p className="muted text-sm">{value["description"]}</p>}
         <Progress raised={value["raised"]} goal={value["goal"]} />
-        <p className="muted text-sm">
-          {String(value["contributors"] ?? 0)} contributors · status {String(value["status"] ?? "unknown")}
+        <p className="muted flex flex-wrap items-center gap-2 text-sm">
+          <span>{String(value["contributors"] ?? 0)} contributors</span>
+          <span className="badge" data-tone={tone(String(value["status"] ?? ""))}>{String(value["status"] ?? "unknown")}</span>
           {typeof value["secondsRemaining"] === "number" && value["secondsRemaining"] > 0 ? ` · ${Math.ceil(value["secondsRemaining"] / 60)} min left` : ""}
         </p>
       </div>
@@ -355,7 +372,7 @@ function Display({ el, ctx }: { el: Extract<RuntimeElement, { kind: "display" }>
       </div>
     );
   } else if (typeof value === "string") {
-    body = <div className="whitespace-pre-wrap text-sm">{value}</div>;
+    body = <Markdown text={value} />;
   } else {
     body = <pre className="overflow-x-auto text-xs">{JSON.stringify(value, null, 2)}</pre>;
   }

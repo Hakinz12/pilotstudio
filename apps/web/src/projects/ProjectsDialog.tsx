@@ -5,6 +5,7 @@ import { projectId, type ProjectsState } from "../projects";
 import { MAX_FILE_BYTES, downloadBlueprint } from "./files";
 
 interface Props {
+  initialTab?: "mine" | "new";
   state: ProjectsState;
   onClose(): void;
   onOpen(id: string): void;
@@ -23,8 +24,8 @@ const ago = (t: number): string => {
   return `${Math.round(m / 1440)} d ago`;
 };
 
-export function ProjectsDialog({ state, onClose, onOpen, onRename, onDuplicate, onDelete, onCreate, onImportRealm }: Props) {
-  const [tab, setTab] = useState<"mine" | "new">("mine");
+export function ProjectsDialog({ initialTab = "mine", state, onClose, onOpen, onRename, onDuplicate, onDelete, onCreate, onImportRealm }: Props) {
+  const [tab, setTab] = useState<"mine" | "new">(initialTab);
   const [editing, setEditing] = useState<string>();
   const [draft, setDraft] = useState("");
   const [confirming, setConfirming] = useState<string>();

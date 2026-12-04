@@ -8,6 +8,8 @@ import { JsonEditor } from "./editor/JsonEditor";
 import { Preview } from "./preview/Preview";
 import { PreviewBoundary } from "./preview/Boundary";
 import { Tree } from "./shell/Tree";
+import { Welcome, hasSeenWelcome, markWelcomeSeen } from "./shell/Welcome";
+import { blankBlueprint } from "./templates";
 import { IconApp, IconChat, IconCode, IconFolder, IconGraph, IconLink, IconMoon, IconMore, IconReset, IconSplit, IconSun, Logo } from "./shell/icons";
 import { ProjectsDialog } from "./projects/ProjectsDialog";
 import { useProjects } from "./store";
@@ -30,7 +32,8 @@ export function App() {
   const [theme, toggleTheme] = useTheme();
   const [view, setView] = useState<View>("split");
   const [importing, setImporting] = useState<{ path?: string } | undefined>();
-  const [projectsOpen, setProjectsOpen] = useState(false);
+  const [projectsOpen, setProjectsOpen] = useState<false | "mine" | "new">(false);
+  const [welcome, setWelcome] = useState(() => !hasSeenWelcome());
   const [notice, setNotice] = useState<string>();
   const [menu, setMenu] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -91,7 +94,7 @@ export function App() {
           <span className="font-semibold tracking-tight">PilotStudio</span>
         </div>
         <span className="muted text-xs">/</span>
-        <button className="btn-quiet !py-1 max-w-[14rem] truncate" title="Projects" onClick={() => setProjectsOpen(true)}>{blueprint.name} ▾</button>
+        <button className="btn-quiet !py-1 max-w-[14rem] truncate" title="Projects" onClick={() => setProjectsOpen("mine")}>{blueprint.name} ▾</button>
         <span className="chip mono hidden md:inline-flex"><span className="dot dot-ok" />{blueprint.network.chainId}</span>
         <div className="ml-auto flex items-center gap-2">
           <button className="btn-quiet hidden lg:inline-flex" onClick={() => setImporting({})}>Import realm</button>
@@ -101,9 +104,10 @@ export function App() {
             <button className="rail-btn" aria-label="More actions" aria-expanded={menu} onClick={() => setMenu(!menu)}><IconMore /></button>
             {menu && (
               <div role="menu" className="card absolute right-0 top-10 z-30 w-52 space-y-0.5 !p-1.5 shadow-xl" onClick={() => setMenu(false)}>
-                <button role="menuitem" className="tree-row" onClick={() => setProjectsOpen(true)}>Projects…</button>
+                <button role="menuitem" className="tree-row" onClick={() => setProjectsOpen("mine")}>Projects…</button>
                 <button role="menuitem" className="tree-row lg:hidden" onClick={() => setImporting({})}>Import realm</button>
                 <button role="menuitem" className="tree-row lg:hidden" disabled={!compiled.ok} onClick={copyLink}>Copy app link</button>
+                <button role="menuitem" className="tree-row" onClick={() => setWelcome(true)}>Welcome tour</button>
                 <button role="menuitem" className="tree-row" onClick={toggleTheme}>{theme === "dark" ? "Light mode" : "Dark mode"}</button>
                 <button role="menuitem" className="tree-row" onClick={reset}>Reset example</button>
               </div>
@@ -118,8 +122,18 @@ export function App() {
           {notice && <button className="muted underline" onClick={() => setNotice(undefined)}>Dismiss</button>}
         </div>
       )}
+      {welcome && (
+        <Welcome
+          onClose={() => { markWelcomeSeen(); setWelcome(false); }}
+          onDemo={() => setView("split")}
+          onBlank={() => create(blankBlueprint())}
+          onImportRealm={() => setImporting({})}
+          onImportFile={() => setProjectsOpen("new")}
+        />
+      )}
       {projectsOpen && (
         <ProjectsDialog
+          initialTab={projectsOpen}
           state={state}
           onClose={() => setProjectsOpen(false)}
           onOpen={open}
@@ -149,7 +163,7 @@ export function App() {
             <button key={v.id} className="rail-btn" aria-pressed={view === v.id} aria-label={v.label} title={v.label} onClick={() => setView(v.id)}>{v.icon()}</button>
           ))}
           <div className="mt-auto flex flex-col gap-1">
-            <button className="rail-btn" aria-label="Projects" title="Projects" onClick={() => setProjectsOpen(true)}><IconFolder /></button>
+            <button className="rail-btn" aria-label="Projects" title="Projects" onClick={() => setProjectsOpen("mine")}><IconFolder /></button>
             <button className="rail-btn" aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title="Theme" onClick={toggleTheme}>{theme === "dark" ? <IconSun /> : <IconMoon />}</button>
             <button className="rail-btn" aria-label="Reset example" title="Reset example" onClick={reset}><IconReset /></button>
           </div>
