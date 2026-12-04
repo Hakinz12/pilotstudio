@@ -1,66 +1,116 @@
 import { compileBlueprint } from "@pilotstudio/runtime";
-import { useMemo, useState } from "react";
+import { validateBlueprint } from "@pilotstudio/blueprint";
+import { useMemo, useState, type ReactNode } from "react";
 import { Canvas } from "./canvas/Canvas";
 import { Chat } from "./chat/Chat";
 import { ImportDialog } from "./import/ImportDialog";
 import { JsonEditor } from "./editor/JsonEditor";
 import { Preview } from "./preview/Preview";
 import { PreviewBoundary } from "./preview/Boundary";
+import { Tree } from "./shell/Tree";
+import { IconApp, IconChat, IconCode, IconGraph, IconLink, IconMoon, IconMore, IconReset, IconSplit, IconSun, Logo } from "./shell/icons";
 import { useBlueprint } from "./store";
+import { useTheme } from "./theme";
 import { useWallet } from "./wallet";
 import { playerUrl } from "./player/share";
+
+type View = "split" | "graph" | "app" | "json" | "chat";
+const VIEWS: { id: View; label: string; icon: () => ReactNode; mobileOnly?: boolean }[] = [
+  { id: "chat", label: "AI chat", icon: IconChat, mobileOnly: true },
+  { id: "split", label: "Graph and app", icon: IconSplit },
+  { id: "graph", label: "Graph", icon: IconGraph },
+  { id: "app", label: "App", icon: IconApp },
+  { id: "json", label: "Code", icon: IconCode },
+];
 
 export function App() {
   const { blueprint, setBlueprint, reset } = useBlueprint();
   const wallet = useWallet();
-  const [tab, setTab] = useState<"chat" | "canvas" | "json">("chat");
-  const [wide, setWide] = useState(false);
+  const [theme, toggleTheme] = useTheme();
+  const [view, setView] = useState<View>("split");
   const [importing, setImporting] = useState(false);
+  const [menu, setMenu] = useState(false);
   const [undo, setUndo] = useState<{ previous: typeof blueprint; text: string }>();
   const [copied, setCopied] = useState(false);
-  const showWide = wide && tab === "canvas";
+  const [focus, setFocus] = useState<{ id: string; seq: number }>();
   const compiled = useMemo(() => compileBlueprint(blueprint), [blueprint]);
+  const problems = useMemo(() => validateBlueprint(blueprint).errors.length, [blueprint]);
+
+  const openApp = () => void playerUrl(blueprint).then((url) => window.open(url, "_blank", "noopener"));
+  const copyLink = () =>
+    void playerUrl(blueprint).then(async (url) => {
+      try {
+        await navigator.clipboard.writeText(url);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      } catch {
+        window.prompt("Copy this link:", url);
+      }
+    });
+  const select = (id: string) => {
+    if (view === "app" || view === "json" || view === "chat") setView("split");
+    setFocus({ id, seq: (focus?.seq ?? 0) + 1 });
+  };
+
+  const graph = <Canvas blueprint={blueprint} onChange={setBlueprint} {...(focus ? { focus } : {})} />;
+  const app = (
+    <div className="frame mx-auto flex max-h-full w-full max-w-[34rem] flex-col" id="live-preview">
+      <div className="frame-bar">
+        <span className="dot dot-ok" />
+        <span className="mono min-w-0 flex-1 truncate">{blueprint.name}</span>
+        <span className="chip mono">{blueprint.network.chainId}</span>
+      </div>
+      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto p-4">
+        {compiled.ok ? (
+          <PreviewBoundary resetKey={blueprint}><Preview app={compiled.app} wallet={wallet} /></PreviewBoundary>
+        ) : (
+          <div className="card">
+            <h3 className="font-semibold">This blueprint can't be previewed yet</h3>
+            <ul className="mt-2 list-disc pl-6 text-sm">{compiled.errors.map((e, i) => <li key={i}>{e.message}</li>)}</ul>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  // Desktop shows the chosen view plus the assistant on the right. On a phone each view fills the screen.
+  const centre = view === "chat" ? null : view === "graph" ? graph : view === "app" ? <div className="h-full overflow-y-auto">{app}</div> : view === "json" ? <JsonEditor blueprint={blueprint} onApply={setBlueprint} /> : (
+    <div className="grid h-full min-h-0 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="min-h-[24rem] min-w-0 lg:min-h-0">{graph}</div>
+      <div className="min-h-0 min-w-0 overflow-y-auto">{app}</div>
+    </div>
+  );
 
   return (
     <div className="flex h-screen flex-col">
-      <div className="flex items-center justify-between border-b px-4 py-3" style={{ borderColor: "var(--line)" }}>
-        <div>
-          <h1 className="font-bold">PilotStudio</h1>
-          <p className="muted text-xs">{blueprint.name} · {blueprint.network.chainId}</p>
+      <header className="topbar flex h-12 shrink-0 items-center gap-3 px-3">
+        <div className="flex items-center gap-2">
+          <Logo />
+          <span className="font-semibold tracking-tight">PilotStudio</span>
         </div>
-        <div className="flex gap-2">
-          <button
-            className="btn"
-            disabled={!compiled.ok}
-            title={compiled.ok ? "Open the finished app in its own tab" : "Fix the blueprint problems first"}
-            onClick={() => void playerUrl(blueprint).then((url) => window.open(url, "_blank", "noopener"))}
-          >
-            Open app
-          </button>
-          <button
-            className="btn-quiet"
-            disabled={!compiled.ok}
-            onClick={() =>
-              void playerUrl(blueprint).then(async (url) => {
-                try {
-                  await navigator.clipboard.writeText(url);
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 2000);
-                } catch {
-                  window.prompt("Copy this link:", url);
-                }
-              })
-            }
-          >
-            {copied ? "Link copied" : "Copy app link"}
-          </button>
-          <button className="btn-quiet" onClick={() => setImporting(true)}>Import realm</button>
-          <button className="btn-quiet" onClick={reset}>Reset example</button>
+        <span className="muted hidden text-xs sm:inline">/</span>
+        <span className="hidden truncate text-sm sm:inline">{blueprint.name}</span>
+        <span className="chip mono hidden md:inline-flex"><span className="dot dot-ok" />{blueprint.network.chainId}</span>
+        <div className="ml-auto flex items-center gap-2">
+          <button className="btn-quiet hidden lg:inline-flex" onClick={() => setImporting(true)}>Import realm</button>
+          <button className="btn-quiet hidden lg:inline-flex" disabled={!compiled.ok} onClick={copyLink}>{copied ? "Link copied" : "Copy app link"}</button>
+          <button className="btn" disabled={!compiled.ok} title={compiled.ok ? "Open the finished app in its own tab" : "Fix the blueprint problems first"} onClick={openApp}>Open app</button>
+          <div className="relative">
+            <button className="rail-btn" aria-label="More actions" aria-expanded={menu} onClick={() => setMenu(!menu)}><IconMore /></button>
+            {menu && (
+              <div role="menu" className="card absolute right-0 top-10 z-30 w-52 space-y-0.5 !p-1.5 shadow-xl" onClick={() => setMenu(false)}>
+                <button role="menuitem" className="tree-row lg:hidden" onClick={() => setImporting(true)}>Import realm</button>
+                <button role="menuitem" className="tree-row lg:hidden" disabled={!compiled.ok} onClick={copyLink}>Copy app link</button>
+                <button role="menuitem" className="tree-row" onClick={toggleTheme}>{theme === "dark" ? "Light mode" : "Dark mode"}</button>
+                <button role="menuitem" className="tree-row" onClick={reset}>Reset example</button>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      </header>
 
       {undo && (
-        <div role="status" className="flex items-center justify-between gap-3 border-b px-4 py-2 text-sm" style={{ borderColor: "var(--line)", background: "color-mix(in srgb, var(--accent) 10%, transparent)" }}>
+        <div role="status" className="flex items-center justify-between gap-3 px-4 py-2 text-sm" style={{ background: "var(--accent-soft)", borderBottom: "1px solid var(--line)" }}>
           <span>{undo.text}. Your previous blueprint was replaced.</span>
           <span className="flex gap-3">
             <button className="underline" onClick={() => { setBlueprint(undo.previous); setUndo(undefined); }}>Undo</button>
@@ -74,43 +124,48 @@ export function App() {
           onImport={(next, text) => {
             setUndo({ previous: blueprint, text });
             setBlueprint(next);
-            // On narrow windows the preview sits below the editor; bring it into view.
+            setView((v) => (v === "json" || v === "chat" ? "split" : v));
             setTimeout(() => document.getElementById("live-preview")?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
           }}
         />
       )}
 
-      <div className={`grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 lg:overflow-hidden ${showWide ? "lg:grid-cols-1" : "lg:grid-cols-2"}`}>
-        <section aria-label="Blueprint editor" className="flex min-h-[32rem] min-w-0 flex-col lg:min-h-0">
-          <div role="tablist" aria-label="Blueprint views" className="mb-2 flex gap-1">
-            {(["chat", "canvas", "json"] as const).map((t) => (
-              <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "btn !py-1" : "btn-quiet !py-1"} onClick={() => setTab(t)}>
-                {t === "chat" ? "AI chat" : t === "canvas" ? "Canvas" : "JSON"}
-              </button>
-            ))}
-            {tab === "canvas" && (
-              <button className="btn-quiet !py-1 ml-auto" aria-pressed={wide} onClick={() => setWide(!wide)}>
-                {wide ? "Show preview" : "Wide canvas"}
-              </button>
-            )}
+      <div className="flex min-h-0 flex-1">
+        <nav aria-label="Views" className="rail hidden w-12 shrink-0 flex-col items-center gap-1 py-2 lg:flex">
+          {VIEWS.filter((v) => !v.mobileOnly).map((v) => (
+            <button key={v.id} className="rail-btn" aria-pressed={view === v.id} aria-label={v.label} title={v.label} onClick={() => setView(v.id)}>{v.icon()}</button>
+          ))}
+          <div className="mt-auto flex flex-col gap-1">
+            <button className="rail-btn" aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title="Theme" onClick={toggleTheme}>{theme === "dark" ? <IconSun /> : <IconMoon />}</button>
+            <button className="rail-btn" aria-label="Reset example" title="Reset example" onClick={reset}><IconReset /></button>
           </div>
-          <div className="min-h-0 flex-1">
-            {tab === "chat" ? <Chat blueprint={blueprint} onApply={setBlueprint} /> : tab === "canvas" ? <Canvas blueprint={blueprint} onChange={setBlueprint} /> : <JsonEditor blueprint={blueprint} onApply={setBlueprint} />}
-          </div>
-        </section>
+        </nav>
 
-        <section id="live-preview" aria-label="Live preview" hidden={showWide} className="min-w-0 lg:overflow-y-auto">
-          <h2 className="mb-2 text-sm font-semibold">Live preview</h2>
-          {compiled.ok ? (
-            <PreviewBoundary resetKey={blueprint}><Preview app={compiled.app} wallet={wallet} /></PreviewBoundary>
-          ) : (
-            <div className="card">
-              <h3 className="font-semibold">This blueprint can't be previewed yet</h3>
-              <ul className="mt-2 list-disc pl-6 text-sm">{compiled.errors.map((e, i) => <li key={i}>{e.message}</li>)}</ul>
-            </div>
-          )}
+        <aside className="tree hidden w-56 shrink-0 xl:block" aria-label="Project">
+          <Tree blueprint={blueprint} selectedId={focus?.id} onSelect={select} />
+        </aside>
+
+        <main className={`min-h-0 min-w-0 flex-1 p-3 ${view === "chat" ? "hidden lg:block" : ""}`}>{centre ?? <div className="hidden h-full lg:block">{graph}</div>}</main>
+
+        <section aria-label="AI assistant" className={`min-h-0 min-w-0 border-l p-3 lg:w-[22rem] lg:shrink-0 ${view === "chat" ? "flex-1" : "hidden lg:block"}`} style={{ borderColor: "var(--line)", background: "var(--panel)" }}>
+          <Chat blueprint={blueprint} onApply={setBlueprint} />
         </section>
       </div>
+
+      <footer className="statusbar flex h-7 shrink-0 items-center gap-4 px-3">
+        <span className="flex items-center gap-1.5"><span className={`dot ${problems === 0 ? "dot-ok" : "dot-bad"}`} />{problems === 0 ? "Blueprint valid" : `${problems} problem${problems === 1 ? "" : "s"}`}</span>
+        <span className="mono hidden truncate sm:inline">{blueprint.network.chainId}</span>
+        <span className="ml-auto flex items-center gap-1.5">
+          <IconLink />
+          {wallet.address ? <span className="mono">{wallet.address.slice(0, 8)}…{wallet.address.slice(-4)}</span> : wallet.installed ? "Wallet not connected" : "No wallet detected"}
+        </span>
+      </footer>
+
+      <nav aria-label="Views" className="topbar flex shrink-0 justify-around border-b-0 border-t py-1 lg:hidden" style={{ borderTop: "1px solid var(--line)", borderBottom: 0 }}>
+        {VIEWS.map((v) => (
+          <button key={v.id} className="rail-btn !w-auto flex-col gap-0.5 px-3 !py-1 text-[0.65rem]" aria-pressed={view === v.id} onClick={() => setView(v.id)}>{v.icon()}{v.id === "split" ? "Both" : v.label}</button>
+        ))}
+      </nav>
     </div>
   );
 }

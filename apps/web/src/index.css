@@ -1,64 +1,138 @@
 @import "tailwindcss";
 
+/* ---------- Design tokens ----------
+   Dark is the default. Components only use these variables, so a new theme is a new set of values. */
 :root {
-  --bg: #f6f7f9;
+  --bg: #08090b;          /* canvas / app background */
+  --panel: #101216;       /* panels and cards */
+  --panel-2: #161920;     /* raised or hovered surface */
+  --ink: #eceef1;
+  --muted: #8b929e;
+  --line: #22262d;
+  --line-strong: #323843;
+  --accent: #2dd4bf;
+  --accent-ink: #04201b;
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --danger: #f97066;
+  --warn: #e3a93b;
+  --ok: #2dd4bf;
+  --radius: 0.5rem;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --tok-key: #7dd3fc; --tok-string: #fdba74; --tok-const: #c4b5fd;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #eef0f3;
   --panel: #ffffff;
+  --panel-2: #f3f4f6;
   --ink: #14181f;
   --muted: #5b6573;
-  --line: #e2e6ec;
+  --line: #e1e5eb;
+  --line-strong: #cfd5de;
   --accent: #0f766e;
   --accent-ink: #ffffff;
   --danger: #b42318;
+  --warn: #a15c07;
+  --ok: #0f766e;
+  --tok-key: #0b6b8a; --tok-string: #8a3b12; --tok-const: #6b3fa0;
+  color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0e1116;
-    --panel: #161b22;
-    --ink: #e8ecf1;
-    --muted: #98a2b3;
-    --line: #28303b;
-    --accent: #2dd4bf;
-    --accent-ink: #06201c;
-    --danger: #f97066;
-  }
-}
+
 body {
   background: var(--bg);
   color: var(--ink);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
 }
+.mono { font-family: var(--font-mono); }
+.muted { color: var(--muted); }
+
+/* ---------- Components ---------- */
 .btn {
-  background: var(--accent);
-  color: var(--accent-ink);
-  padding: 0.45rem 0.9rem;
-  border-radius: 0.5rem;
-  font-weight: 600;
-  font-size: 0.875rem;
+  background: var(--ink);
+  color: var(--bg);
+  padding: 0.4rem 0.85rem;
+  border-radius: var(--radius);
+  font-weight: 500;
+  font-size: 0.8125rem;
+  transition: opacity 0.12s, transform 0.12s;
 }
-.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn:hover:not(:disabled) { opacity: 0.88; }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-accent { background: var(--accent); color: var(--accent-ink); }
 .btn-quiet {
-  border: 1px solid var(--line);
-  padding: 0.4rem 0.8rem;
-  border-radius: 0.5rem;
-  font-size: 0.875rem;
-  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius);
+  font-size: 0.8125rem;
+  background: transparent;
+  color: var(--ink);
+  transition: background 0.12s, border-color 0.12s;
 }
+.btn-quiet:hover:not(:disabled) { background: var(--panel-2); }
+.btn-quiet:disabled { opacity: 0.4; cursor: not-allowed; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 0.75rem; padding: 1rem; }
 .input {
   width: 100%;
-  background: var(--bg);
+  background: var(--panel-2);
   border: 1px solid var(--line);
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
   padding: 0.5rem 0.7rem;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
+  color: var(--ink);
+  transition: border-color 0.12s, box-shadow 0.12s;
 }
-.muted { color: var(--muted); }
-
-:root { --tok-key: #0b6b8a; --tok-string: #8a3b12; --tok-const: #6b3fa0; }
-@media (prefers-color-scheme: dark) {
-  :root { --tok-key: #7dd3fc; --tok-string: #fdba74; --tok-const: #c4b5fd; }
+.input::placeholder { color: var(--muted); }
+.input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  border: 1px solid var(--line-strong); border-radius: 999px;
+  padding: 0.1rem 0.55rem; font-size: 0.7rem; color: var(--muted);
 }
+.dot { width: 0.5rem; height: 0.5rem; border-radius: 999px; background: var(--muted); display: inline-block; }
+.dot-ok { background: var(--ok); box-shadow: 0 0 0 3px var(--accent-soft); }
+.dot-bad { background: var(--danger); }
 
+/* ---------- Shell ---------- */
+.rail { background: var(--panel); border-right: 1px solid var(--line); }
+.rail-btn {
+  display: grid; place-items: center; width: 2.25rem; height: 2.25rem;
+  border-radius: var(--radius); color: var(--muted); transition: background 0.12s, color 0.12s;
+}
+.rail-btn:hover { background: var(--panel-2); color: var(--ink); }
+.rail-btn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.tree { background: var(--panel); border-right: 1px solid var(--line); }
+.tree-title { font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.tree-row {
+  display: flex; align-items: center; gap: 0.5rem; width: 100%; text-align: left;
+  padding: 0.3rem 0.5rem; border-radius: 0.4rem; font-size: 0.8125rem; color: var(--ink);
+}
+.tree-row:hover { background: var(--panel-2); }
+.tree-row[aria-current="true"] { background: var(--accent-soft); color: var(--accent); }
+.topbar { background: var(--panel); border-bottom: 1px solid var(--line); }
+.statusbar { background: var(--panel); border-top: 1px solid var(--line); color: var(--muted); font-size: 0.72rem; }
+.frame { background: var(--panel); border: 1px solid var(--line-strong); border-radius: 1rem; overflow: hidden; }
+.frame-bar { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--line); background: var(--panel-2); font-size: 0.72rem; color: var(--muted); }
+.scroll-thin { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+
+/* ---------- React Flow follows the theme ---------- */
+.react-flow {
+  --xy-background-color: var(--bg);
+  --xy-background-pattern-color: var(--line-strong);
+  --xy-edge-stroke: var(--muted);
+  --xy-edge-label-background-color: var(--panel);
+  --xy-edge-label-color: var(--ink);
+  --xy-controls-button-background-color: var(--panel);
+  --xy-controls-button-background-color-hover: var(--panel-2);
+  --xy-controls-button-color: var(--ink);
+  --xy-controls-button-border-color: var(--line);
+  --xy-attribution-background-color: transparent;
+}
+.react-flow__attribution { display: none; }
 /* Bigger connection dots: easier to grab, and the dots are how people connect nodes. */
 .react-flow__handle { width: 12px; height: 12px; background: var(--accent); border: 2px solid var(--panel); }
 .react-flow__handle:hover { transform: scale(1.3); }

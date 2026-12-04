@@ -84,6 +84,8 @@ const nodeTypes = { bp: BlueprintNodeView };
 interface Props {
   blueprint: Blueprint;
   onChange(blueprint: Blueprint): void;
+  /** Ask the canvas to select and centre a node (used by the tree panel). `seq` makes repeat requests count. */
+  focus?: { id: string; seq: number };
 }
 
 export function Canvas(props: Props) {
@@ -96,12 +98,22 @@ export function Canvas(props: Props) {
 
 type Selection = { kind: "node"; id: string } | { kind: "edge"; id: string } | undefined;
 
-function Inner({ blueprint, onChange }: Props) {
+function Inner({ blueprint, onChange, focus }: Props) {
   const rf = useReactFlow();
   const wrapper = useRef<HTMLDivElement>(null);
   const [message, setMessage] = useState<{ kind: "error" | "info"; text: string }>();
   const [pick, setPick] = useState<{ source: string; target: string; options: EdgeType[] }>();
   const [selection, setSelection] = useState<Selection>();
+
+  useEffect(() => {
+    if (!focus || !blueprint.nodes[focus.id]) return;
+    setSelection({ kind: "node", id: focus.id });
+    setNodes((list) => list.map((n) => ({ ...n, selected: n.id === focus.id })));
+    const timer = setTimeout(() => void rf.fitView({ nodes: [{ id: focus.id }], duration: 300, maxZoom: 1.1, padding: 1.5 }), 50);
+    return () => clearTimeout(timer);
+    // Only a new request should re-run this, not every blueprint edit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.seq]);
 
   const issues = useMemo(() => validateBlueprint(blueprint), [blueprint]);
   const byNode = useMemo(() => {
@@ -208,9 +220,9 @@ function Inner({ blueprint, onChange }: Props) {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
-      <div className="flex flex-wrap gap-1.5" role="toolbar" aria-label="Add a node">
+      <div className="scroll-thin flex gap-1.5 overflow-x-auto pb-1" role="toolbar" aria-label="Add a node">
         {NODE_TYPES.filter((t) => t !== "application").map((type) => (
-          <button key={type} className="btn-quiet !px-2 !py-1 text-xs" disabled={singletons.has(type)} title={NODE_REGISTRY[type].description} onClick={() => add(type)}>
+          <button key={type} className="btn-quiet shrink-0 !px-2 !py-1 text-xs" disabled={singletons.has(type)} title={NODE_REGISTRY[type].description} onClick={() => add(type)}>
             <span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: NODE_COLORS[type] }} />
             {typeLabel(type)}
           </button>
@@ -260,7 +272,7 @@ function Inner({ blueprint, onChange }: Props) {
         </ReactFlow>
 
         {(selectedNode || selectedEdge) && (
-          <div className="absolute bottom-3 right-3 top-3 z-10 w-80 max-w-[85%] overflow-y-auto shadow-lg" style={{ borderRadius: "0.75rem" }}>
+          <div className="absolute bottom-3 right-3 top-3 z-10 w-72 max-w-[85%] overflow-y-auto shadow-lg" style={{ borderRadius: "0.75rem" }}>
             <Inspector
               blueprint={blueprint}
               node={selectedNode}
