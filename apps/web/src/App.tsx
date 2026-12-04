@@ -7,23 +7,26 @@ import { ImportDialog } from "./import/ImportDialog";
 import { JsonEditor } from "./editor/JsonEditor";
 import { Preview } from "./preview/Preview";
 import { PreviewBoundary } from "./preview/Boundary";
+import { ExplainView } from "./explain/ExplainView";
+import { explainApp } from "./explain/explain";
 import { Tree } from "./shell/Tree";
 import { Welcome, hasSeenWelcome, markWelcomeSeen } from "./shell/Welcome";
 import { blankBlueprint } from "./templates";
-import { IconApp, IconChat, IconCode, IconFolder, IconGraph, IconLink, IconMoon, IconMore, IconReset, IconSplit, IconSun, Logo } from "./shell/icons";
+import { IconApp, IconChat, IconCode, IconFolder, IconInfo, IconGraph, IconLink, IconMoon, IconMore, IconReset, IconSplit, IconSun, Logo } from "./shell/icons";
 import { ProjectsDialog } from "./projects/ProjectsDialog";
 import { useProjects } from "./store";
 import { useTheme } from "./theme";
 import { useWallet } from "./wallet";
 import { playerUrl } from "./player/share";
 
-type View = "split" | "graph" | "app" | "json" | "chat";
+type View = "split" | "graph" | "app" | "json" | "explain" | "chat";
 const VIEWS: { id: View; label: string; icon: () => ReactNode; mobileOnly?: boolean }[] = [
   { id: "chat", label: "AI chat", icon: IconChat, mobileOnly: true },
   { id: "split", label: "Graph and app", icon: IconSplit },
   { id: "graph", label: "Graph", icon: IconGraph },
   { id: "app", label: "App", icon: IconApp },
   { id: "json", label: "Code", icon: IconCode },
+  { id: "explain", label: "Explain", icon: IconInfo },
 ];
 
 export function App() {
@@ -53,7 +56,7 @@ export function App() {
       }
     });
   const select = (id: string) => {
-    if (view === "app" || view === "json" || view === "chat") setView("split");
+    if (view === "app" || view === "json" || view === "chat" || view === "explain") setView("split");
     setFocus({ id, seq: (focus?.seq ?? 0) + 1 });
   };
 
@@ -79,7 +82,8 @@ export function App() {
   );
 
   // Desktop shows the chosen view plus the assistant on the right. On a phone each view fills the screen.
-  const centre = view === "chat" ? null : view === "graph" ? graph : view === "app" ? <div className="h-full overflow-y-auto">{app}</div> : view === "json" ? <JsonEditor key={blueprint.id} blueprint={blueprint} onApply={setBlueprint} /> : (
+  const explanation = useMemo(() => (compiled.ok ? explainApp(compiled.app) : undefined), [compiled]);
+  const centre = view === "chat" ? null : view === "explain" ? (explanation ? <ExplainView explanation={explanation} /> : <div className="card">Fix the blueprint problems first, then this page can explain the app.</div>) : view === "graph" ? graph : view === "app" ? <div className="h-full overflow-y-auto">{app}</div> : view === "json" ? <JsonEditor key={blueprint.id} blueprint={blueprint} onApply={setBlueprint} /> : (
     <div className="grid h-full min-h-0 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
       <div className="min-h-[24rem] min-w-0 lg:min-h-0">{graph}</div>
       <div className="min-h-0 min-w-0 overflow-y-auto">{app}</div>
@@ -140,7 +144,7 @@ export function App() {
           onRename={rename}
           onDuplicate={duplicate}
           onDelete={remove}
-          onCreate={(next) => { create(next); setView((v) => (v === "json" || v === "chat" ? "split" : v)); }}
+          onCreate={(next) => { create(next); setView((v) => (v === "json" || v === "chat" || v === "explain" ? "split" : v)); }}
           onImportRealm={(path) => setImporting(path ? { path } : {})}
         />
       )}
@@ -151,7 +155,7 @@ export function App() {
           onImport={(next, text) => {
             create(next);
             setNotice(`${text}. It was added as a new project; your others are untouched.`);
-            setView((v) => (v === "json" || v === "chat" ? "split" : v));
+            setView((v) => (v === "json" || v === "chat" || v === "explain" ? "split" : v));
             setTimeout(() => document.getElementById("live-preview")?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
           }}
         />
