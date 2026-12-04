@@ -14,6 +14,7 @@ export const IconDownload = icon(<><path d="M12 4v11M7 11l5 5 5-5M5 20h14" /></>
 export const IconReset = icon(<><path d="M4 4v6h6M4.5 14a8 8 0 101.8-8.2L4 10" /></>);
 export const IconMore = icon(<><circle cx="5" cy="12" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="19" cy="12" r="1.2" /></>);
 export const IconLink = icon(<><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" /></>);
+export const IconFolder = icon(<><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></>);
 export const IconPlay = icon(<><path d="M7 4l13 8-13 8z" /></>);
 
 /** Small PilotStudio mark: a compass-like diamond with a node dot. */

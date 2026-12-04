@@ -8,8 +8,9 @@ import { JsonEditor } from "./editor/JsonEditor";
 import { Preview } from "./preview/Preview";
 import { PreviewBoundary } from "./preview/Boundary";
 import { Tree } from "./shell/Tree";
-import { IconApp, IconChat, IconCode, IconGraph, IconLink, IconMoon, IconMore, IconReset, IconSplit, IconSun, Logo } from "./shell/icons";
-import { useBlueprint } from "./store";
+import { IconApp, IconChat, IconCode, IconFolder, IconGraph, IconLink, IconMoon, IconMore, IconReset, IconSplit, IconSun, Logo } from "./shell/icons";
+import { ProjectsDialog } from "./projects/ProjectsDialog";
+import { useProjects } from "./store";
 import { useTheme } from "./theme";
 import { useWallet } from "./wallet";
 import { playerUrl } from "./player/share";
@@ -24,13 +25,14 @@ const VIEWS: { id: View; label: string; icon: () => ReactNode; mobileOnly?: bool
 ];
 
 export function App() {
-  const { blueprint, setBlueprint, reset } = useBlueprint();
+  const { state, blueprint, setBlueprint, create, open, rename, duplicate, remove, reset, storageError } = useProjects();
   const wallet = useWallet();
   const [theme, toggleTheme] = useTheme();
   const [view, setView] = useState<View>("split");
-  const [importing, setImporting] = useState(false);
+  const [importing, setImporting] = useState<{ path?: string } | undefined>();
+  const [projectsOpen, setProjectsOpen] = useState(false);
+  const [notice, setNotice] = useState<string>();
   const [menu, setMenu] = useState(false);
-  const [undo, setUndo] = useState<{ previous: typeof blueprint; text: string }>();
   const [copied, setCopied] = useState(false);
   const [focus, setFocus] = useState<{ id: string; seq: number }>();
   const compiled = useMemo(() => compileBlueprint(blueprint), [blueprint]);
@@ -52,7 +54,7 @@ export function App() {
     setFocus({ id, seq: (focus?.seq ?? 0) + 1 });
   };
 
-  const graph = <Canvas blueprint={blueprint} onChange={setBlueprint} {...(focus ? { focus } : {})} />;
+  const graph = <Canvas key={blueprint.id} blueprint={blueprint} onChange={setBlueprint} {...(focus ? { focus } : {})} />;
   const app = (
     <div className="frame mx-auto flex max-h-full w-full max-w-[34rem] flex-col" id="live-preview">
       <div className="frame-bar">
@@ -74,7 +76,7 @@ export function App() {
   );
 
   // Desktop shows the chosen view plus the assistant on the right. On a phone each view fills the screen.
-  const centre = view === "chat" ? null : view === "graph" ? graph : view === "app" ? <div className="h-full overflow-y-auto">{app}</div> : view === "json" ? <JsonEditor blueprint={blueprint} onApply={setBlueprint} /> : (
+  const centre = view === "chat" ? null : view === "graph" ? graph : view === "app" ? <div className="h-full overflow-y-auto">{app}</div> : view === "json" ? <JsonEditor key={blueprint.id} blueprint={blueprint} onApply={setBlueprint} /> : (
     <div className="grid h-full min-h-0 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
       <div className="min-h-[24rem] min-w-0 lg:min-h-0">{graph}</div>
       <div className="min-h-0 min-w-0 overflow-y-auto">{app}</div>
@@ -88,18 +90,19 @@ export function App() {
           <Logo />
           <span className="font-semibold tracking-tight">PilotStudio</span>
         </div>
-        <span className="muted hidden text-xs sm:inline">/</span>
-        <span className="hidden truncate text-sm sm:inline">{blueprint.name}</span>
+        <span className="muted text-xs">/</span>
+        <button className="btn-quiet !py-1 max-w-[14rem] truncate" title="Projects" onClick={() => setProjectsOpen(true)}>{blueprint.name} ▾</button>
         <span className="chip mono hidden md:inline-flex"><span className="dot dot-ok" />{blueprint.network.chainId}</span>
         <div className="ml-auto flex items-center gap-2">
-          <button className="btn-quiet hidden lg:inline-flex" onClick={() => setImporting(true)}>Import realm</button>
+          <button className="btn-quiet hidden lg:inline-flex" onClick={() => setImporting({})}>Import realm</button>
           <button className="btn-quiet hidden lg:inline-flex" disabled={!compiled.ok} onClick={copyLink}>{copied ? "Link copied" : "Copy app link"}</button>
           <button className="btn" disabled={!compiled.ok} title={compiled.ok ? "Open the finished app in its own tab" : "Fix the blueprint problems first"} onClick={openApp}>Open app</button>
           <div className="relative">
             <button className="rail-btn" aria-label="More actions" aria-expanded={menu} onClick={() => setMenu(!menu)}><IconMore /></button>
             {menu && (
               <div role="menu" className="card absolute right-0 top-10 z-30 w-52 space-y-0.5 !p-1.5 shadow-xl" onClick={() => setMenu(false)}>
-                <button role="menuitem" className="tree-row lg:hidden" onClick={() => setImporting(true)}>Import realm</button>
+                <button role="menuitem" className="tree-row" onClick={() => setProjectsOpen(true)}>Projects…</button>
+                <button role="menuitem" className="tree-row lg:hidden" onClick={() => setImporting({})}>Import realm</button>
                 <button role="menuitem" className="tree-row lg:hidden" disabled={!compiled.ok} onClick={copyLink}>Copy app link</button>
                 <button role="menuitem" className="tree-row" onClick={toggleTheme}>{theme === "dark" ? "Light mode" : "Dark mode"}</button>
                 <button role="menuitem" className="tree-row" onClick={reset}>Reset example</button>
@@ -109,21 +112,31 @@ export function App() {
         </div>
       </header>
 
-      {undo && (
-        <div role="status" className="flex items-center justify-between gap-3 px-4 py-2 text-sm" style={{ background: "var(--accent-soft)", borderBottom: "1px solid var(--line)" }}>
-          <span>{undo.text}. Your previous blueprint was replaced.</span>
-          <span className="flex gap-3">
-            <button className="underline" onClick={() => { setBlueprint(undo.previous); setUndo(undefined); }}>Undo</button>
-            <button className="muted underline" onClick={() => setUndo(undefined)}>Dismiss</button>
-          </span>
+      {(notice || storageError) && (
+        <div role="status" className="flex items-center justify-between gap-3 px-4 py-2 text-sm" style={{ background: storageError ? "color-mix(in srgb, var(--warn) 14%, transparent)" : "var(--accent-soft)", borderBottom: "1px solid var(--line)" }}>
+          <span>{notice ?? "This browser isn't saving your projects (private mode or storage is full). Export your project to keep it."}</span>
+          {notice && <button className="muted underline" onClick={() => setNotice(undefined)}>Dismiss</button>}
         </div>
+      )}
+      {projectsOpen && (
+        <ProjectsDialog
+          state={state}
+          onClose={() => setProjectsOpen(false)}
+          onOpen={open}
+          onRename={rename}
+          onDuplicate={duplicate}
+          onDelete={remove}
+          onCreate={(next) => { create(next); setView((v) => (v === "json" || v === "chat" ? "split" : v)); }}
+          onImportRealm={(path) => setImporting(path ? { path } : {})}
+        />
       )}
       {importing && (
         <ImportDialog
-          onClose={() => setImporting(false)}
+          onClose={() => setImporting(undefined)}
+          {...(importing.path ? { initialPath: importing.path } : {})}
           onImport={(next, text) => {
-            setUndo({ previous: blueprint, text });
-            setBlueprint(next);
+            create(next);
+            setNotice(`${text}. It was added as a new project; your others are untouched.`);
             setView((v) => (v === "json" || v === "chat" ? "split" : v));
             setTimeout(() => document.getElementById("live-preview")?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
           }}
@@ -136,6 +149,7 @@ export function App() {
             <button key={v.id} className="rail-btn" aria-pressed={view === v.id} aria-label={v.label} title={v.label} onClick={() => setView(v.id)}>{v.icon()}</button>
           ))}
           <div className="mt-auto flex flex-col gap-1">
+            <button className="rail-btn" aria-label="Projects" title="Projects" onClick={() => setProjectsOpen(true)}><IconFolder /></button>
             <button className="rail-btn" aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title="Theme" onClick={toggleTheme}>{theme === "dark" ? <IconSun /> : <IconMoon />}</button>
             <button className="rail-btn" aria-label="Reset example" title="Reset example" onClick={reset}><IconReset /></button>
           </div>
@@ -148,7 +162,7 @@ export function App() {
         <main className={`min-h-0 min-w-0 flex-1 p-3 ${view === "chat" ? "hidden lg:block" : ""}`}>{centre ?? <div className="hidden h-full lg:block">{graph}</div>}</main>
 
         <section aria-label="AI assistant" className={`min-h-0 min-w-0 border-l p-3 lg:w-[22rem] lg:shrink-0 ${view === "chat" ? "flex-1" : "hidden lg:block"}`} style={{ borderColor: "var(--line)", background: "var(--panel)" }}>
-          <Chat blueprint={blueprint} onApply={setBlueprint} />
+          <Chat key={blueprint.id} blueprint={blueprint} onApply={setBlueprint} />
         </section>
       </div>
 

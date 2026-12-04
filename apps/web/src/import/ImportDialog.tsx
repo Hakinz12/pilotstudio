@@ -6,13 +6,15 @@ import { normalizeRealmPath } from "./path";
 
 interface Props {
   onClose(): void;
+  /** Fills the box and reads the realm straight away (used by templates). */
+  initialPath?: string;
   onImport(blueprint: Blueprint, summary: string): void;
 }
 
 type Found = { realmPath: string; blueprint: Blueprint; report: RealmImportReport; total: number };
 
-export function ImportDialog({ onClose, onImport }: Props) {
-  const [text, setText] = useState("");
+export function ImportDialog({ onClose, onImport, initialPath }: Props) {
+  const [text, setText] = useState(initialPath ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [found, setFound] = useState<Found>();
@@ -25,8 +27,8 @@ export function ImportDialog({ onClose, onImport }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const read = async (e: FormEvent) => {
-    e.preventDefault();
+  const read = async (e?: FormEvent) => {
+    e?.preventDefault();
     const realmPath = normalizeRealmPath(text);
     setFound(undefined);
     if (!realmPath) {
@@ -48,6 +50,11 @@ export function ImportDialog({ onClose, onImport }: Props) {
   };
 
   const { report } = found ?? {};
+  useEffect(() => {
+    if (initialPath) void read();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4" style={{ background: "rgb(0 0 0 / 0.45)" }} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label="Import a realm" className="card max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto shadow-xl">
@@ -89,7 +96,7 @@ export function ImportDialog({ onClose, onImport }: Props) {
                 </ul>
               </details>
             )}
-            <p className="muted text-xs">This replaces your current blueprint. You can undo it right after.</p>
+            <p className="muted text-xs">This adds a new project. Your other projects are not changed.</p>
             <button className="btn" onClick={() => { onImport(found.blueprint, `Imported ${found.realmPath.split("/").pop()}`); onClose(); }}>Create the app</button>
           </div>
         )}
