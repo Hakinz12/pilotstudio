@@ -1,0 +1,24 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r typecheck
+      - run: pnpm -r test
+      - run: pnpm --filter @pilotstudio/web build
+      - name: Install browser for end-to-end tests
+        run: pnpm --filter @pilotstudio/web exec playwright install --with-deps chromium
+      - name: End-to-end tests
+        run: pnpm --filter @pilotstudio/web e2e
