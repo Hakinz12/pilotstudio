@@ -11,6 +11,7 @@ import { ExplainView } from "./explain/ExplainView";
 import { explainApp } from "./explain/explain";
 import { CommandPalette } from "./palette/CommandPalette";
 import type { Command } from "./palette/search";
+import { ShareDialog } from "./shell/ShareDialog";
 import { Splitter } from "./shell/Splitter";
 import { useLayout } from "./shell/layout";
 import { Tree } from "./shell/Tree";
@@ -48,6 +49,7 @@ export function App() {
   const [notice, setNotice] = useState<string>();
   const [menu, setMenu] = useState(false);
   const [palette, setPalette] = useState(false);
+  const [share, setShare] = useState<{ url: string | undefined } | undefined>();
   const [copied, setCopied] = useState(false);
   const [focus, setFocus] = useState<{ id: string; seq: number }>();
   const compiled = useMemo(() => compileBlueprint(blueprint), [blueprint]);
@@ -69,6 +71,10 @@ export function App() {
   }, [undo, redo]);
 
   const openApp = () => void playerUrl(blueprint).then((url) => window.open(url, "_blank", "noopener"));
+  const openShare = () => {
+    if (!compiled.ok) return setShare({ url: undefined });
+    void playerUrl(blueprint).then((url) => setShare({ url }));
+  };
   const copyLink = () =>
     void playerUrl(blueprint).then(async (url) => {
       try {
@@ -89,6 +95,7 @@ export function App() {
     { id: "act-undo", title: "Undo", group: "Action", hint: "Ctrl+Z", run: undo },
     { id: "act-redo", title: "Redo", group: "Action", hint: "Ctrl+Shift+Z", run: redo },
     { id: "act-open", title: "Open the finished app", group: "Action", keywords: "player launch", run: openApp },
+    { id: "act-share", title: "Share and embed…", group: "Action", keywords: "iframe snippet link publish", run: openShare },
     { id: "act-copy", title: "Copy app link", group: "Action", keywords: "share url", run: copyLink },
     { id: "act-new", title: "New project…", group: "Action", keywords: "create template", run: () => setProjectsOpen("new") },
     { id: "act-projects", title: "Switch project…", group: "Action", keywords: "open my projects", run: () => setProjectsOpen("mine") },
@@ -148,7 +155,7 @@ export function App() {
           </div>
           <button className="btn-quiet hidden md:inline-flex" onClick={() => setPalette(true)} aria-label="Open command palette" title="Command palette (Ctrl+K)">Search <span className="chip mono ml-1">Ctrl K</span></button>
           <button className="btn-quiet hidden lg:inline-flex" onClick={() => setImporting({})}>Import realm</button>
-          <button className="btn-quiet hidden lg:inline-flex" disabled={!compiled.ok} onClick={copyLink}>{copied ? "Link copied" : "Copy app link"}</button>
+          <button className="btn-quiet hidden lg:inline-flex" onClick={openShare}>{copied ? "Link copied" : "Share"}</button>
           <button className="btn" disabled={!compiled.ok} title={compiled.ok ? "Open the finished app in its own tab" : "Fix the blueprint problems first"} onClick={openApp}>Open app</button>
           <div className="relative">
             <button className="rail-btn" aria-label="More actions" aria-expanded={menu} onClick={() => setMenu(!menu)}><IconMore /></button>
@@ -157,7 +164,7 @@ export function App() {
                 <button role="menuitem" className="tree-row md:hidden" onClick={() => setPalette(true)}>Search…</button>
                 <button role="menuitem" className="tree-row" onClick={() => setProjectsOpen("mine")}>Projects…</button>
                 <button role="menuitem" className="tree-row lg:hidden" onClick={() => setImporting({})}>Import realm</button>
-                <button role="menuitem" className="tree-row lg:hidden" disabled={!compiled.ok} onClick={copyLink}>Copy app link</button>
+                <button role="menuitem" className="tree-row lg:hidden" onClick={openShare}>Share and embed…</button>
                 <button role="menuitem" className="tree-row" onClick={() => setWelcome(true)}>Welcome tour</button>
                 <button role="menuitem" className="tree-row" onClick={toggleTheme}>{theme === "dark" ? "Light mode" : "Dark mode"}</button>
                 <button role="menuitem" className="tree-row hidden lg:block" onClick={() => resetLayout()}>Reset layout</button>
@@ -174,6 +181,7 @@ export function App() {
           {notice && <button className="muted underline" onClick={() => setNotice(undefined)}>Dismiss</button>}
         </div>
       )}
+      {share && <ShareDialog name={blueprint.name} url={share.url} onClose={() => setShare(undefined)} />}
       {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}
       {welcome && (
         <Welcome

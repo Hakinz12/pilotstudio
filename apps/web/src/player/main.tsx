@@ -23,6 +23,8 @@ async function load(): Promise<Loaded> {
   return { error: "No app was found. Open this page from PilotStudio with \"Open app\"." };
 }
 
+const EMBED = new URLSearchParams(location.search).get("embed") === "1";
+
 function Player() {
   const [loaded, setLoaded] = useState<Loaded>();
   const wallet = useWallet();
@@ -35,7 +37,7 @@ function Player() {
   }, [loaded]);
 
   return (
-    <main className="mx-auto max-w-2xl p-4">
+    <main className={EMBED ? "mx-auto max-w-2xl p-2" : "mx-auto max-w-2xl p-4"}>
       {!loaded && <p className="muted">Loading…</p>}
       {loaded && "error" in loaded && (
         <div role="alert" className="card">
@@ -45,10 +47,10 @@ function Player() {
       )}
       {loaded && "blueprint" in loaded && compiled && (
         <>
-          <header className="mb-3">
+          {!EMBED && <header className="mb-3">
             <h1 className="text-xl font-bold">{loaded.blueprint.name}</h1>
             <p className="muted text-xs">Live on {loaded.blueprint.network.chainId} · built with PilotStudio</p>
-          </header>
+          </header>}
           {compiled.ok ? (
             <PreviewBoundary resetKey={loaded.blueprint}>
               <Preview app={compiled.app} wallet={wallet} />
@@ -58,6 +60,11 @@ function Player() {
               <h2 className="font-semibold">This app has problems</h2>
               <ul className="mt-2 list-disc pl-6 text-sm">{compiled.errors.map((e, i) => <li key={i}>{e.message}</li>)}</ul>
             </div>
+          )}
+          {EMBED && (
+            <p className="muted mt-3 text-center text-xs">
+              Built with <a className="underline" href={location.origin} target="_blank" rel="noopener noreferrer">PilotStudio</a> · {loaded.blueprint.network.chainId}
+            </p>
           )}
         </>
       )}

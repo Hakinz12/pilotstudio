@@ -37,3 +37,13 @@ export async function decodeBlueprint(encoded: string): Promise<Blueprint> {
 export async function playerUrl(blueprint: Blueprint): Promise<string> {
   return `${location.origin}/player.html#bp=${await encodeBlueprint(blueprint)}`;
 }
+
+/** The player link in embed mode: no page header, tighter padding, a small credit line. */
+export const embedUrl = (url: string): string => url.replace("/player.html#", "/player.html?embed=1#");
+
+const escapeAttr = (text: string): string => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** HTML that puts the finished app inside any web page. */
+export function embedSnippet(url: string, title: string, height = 640): string {
+  return `<iframe src="${escapeAttr(embedUrl(url))}" title="${escapeAttr(title)}" width="100%" height="${height}" style="border:0;border-radius:12px;max-width:640px" loading="lazy" allow="clipboard-write"></iframe>`;
+}
