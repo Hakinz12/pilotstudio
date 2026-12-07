@@ -1,16 +1,37 @@
 # Realm templates
 
-Three realms that the PilotStudio generators start from:
+Realms that PilotStudio's templates and generators start from. Each one is a small, self-contained Gno realm with its own tests.
 
-| Directory | What it is |
-|---|---|
-| `counter/` | The official `gno.land/r/demo/counter` example (Gno repo, Apache-2.0). Smoke test for the toolchain, deployment and wallet path. |
-| `guestbook/` | A tiny public guestbook (sign with a name and message). No funds. A second realm for testing Import realm and for demos. Not yet run: test it with `gno test` first. |
-| `crowdfund/` | All-or-nothing crowdfunding in native GNOT: create a campaign, contribute, owner withdraws if the goal is met after the deadline, contributors refund if it is missed. |
+| Directory | What it is | Funds? |
+|---|---|---|
+| `counter/` | The official `gno.land/r/demo/counter` example (Gno repo, Apache-2.0). Smoke test for the toolchain, deployment and wallet path. | no |
+| `crowdfund/` | All-or-nothing crowdfunding in native GNOT: create a campaign, contribute, owner withdraws if the goal is met after the deadline, contributors refund if it is missed. | yes |
+| `guestbook/` | Public guestbook: sign with a name and message, newest first. | no |
+| `poll/` | A question with 2-6 options, one vote per account, creator can close it. Not sybil-resistant (anyone can make accounts), so for friendly votes only. | no |
+| `tipjar/` | Open a jar, collect GNOT tips with an optional name and message, owner withdraws. | yes |
+| `rsvp/` | Event sign-up with limited places; people can give their place back; organiser can close it. | no |
 
-These files target Gno `0.9` as declared in `gnomod.toml`, and were written against the `chain/mainnet` branch of `gnolang/gno` (the code Onyx follows). `crowdfund` passes 7 tests under `gno test` (gno v1.8.0), with `gno fmt` and `gno lint` clean. `counter` has not been run yet. Re-run step 1 after any change.
+These files target Gno `0.9` as declared in `gnomod.toml`, written against the `chain/mainnet` branch of `gnolang/gno` (the code Onyx follows).
 
-## 1. Test locally (needs the `gno` CLI, see https://docs.gno.land/builders/install)
+**Status of the tests.** `crowdfund` passes 7 tests under `gno test` (gno v1.8.0) with `gno fmt` and `gno lint` clean. `guestbook`, `poll`, `tipjar` and `rsvp` use the same patterns and helper code as `crowdfund`, and their business logic has been exercised in plain Go with stand-ins for the Gno libraries, but their `.gno` tests have **not** been run under the real `gno` tool yet. Run `./deploy.sh <name> <your g1 address> <key>` (below): it runs `gno test` first and stops if anything fails. `counter` has not been run either.
+
+## Quickest path: `deploy.sh`
+
+Needs the `gno` and `gnokey` tools, a key (`gnokey add <key>`) and a funded address (https://faucet.gno.land, pick Onyx).
+
+```
+cd templates/realms
+DRY=1 ./deploy.sh poll <g1addr> <key>     # tests, then simulates the deploy and sends nothing
+./deploy.sh poll <g1addr> <key>           # tests, then deploys
+```
+
+It works on a temporary copy, so your folder is not changed. It fills in your address in both the module path and the test file. Then in PilotStudio choose **New project** and pick the template, or use **Import realm** with `gno.land/r/<g1addr>/poll`.
+
+The studio's templates look for the realms under the account set in `apps/web/src/config.ts` (`TEMPLATE_REALM_OWNER`). Deploy them under that account, or change that value to your own address.
+
+## Manual steps (what the script does)
+
+### 1. Test locally (needs the `gno` CLI, see https://docs.gno.land/builders/install)
 
 ```
 cd crowdfund
@@ -21,7 +42,7 @@ gno test ./... -v
 
 Paste any output that is not all PASS back to Claude. Do the same in `counter/`.
 
-## 2. Deploy to the Onyx testnet
+### 2. Deploy to the Onyx testnet
 
 Use your own address namespace, which needs no registration. Replace `<g1addr>` with your address and `<key>` with your key name.
 
@@ -46,7 +67,7 @@ Deploy (single line, works in PowerShell and bash):
 gnokey maketx addpkg -pkgpath "gno.land/r/<g1addr>/crowdfund" -pkgdir . -gas-fee 35000ugnot -gas-wanted 35000000 -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <key>
 ```
 
-## 3. Try it on chain
+### 3. Try it on chain (crowdfund)
 
 Create a campaign (goal 2 GNOT = 2000000 ugnot, open for 300 seconds):
 

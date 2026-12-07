@@ -18,3 +18,12 @@ test("every ready-made template is valid and runs", () => {
     }
   }
 });
+
+test("realm templates have unique ids and well-formed realm paths", () => {
+  const ids = TEMPLATES.map((t) => t.id);
+  expect(new Set(ids).size).toBe(ids.length);
+  for (const t of TEMPLATES) {
+    if ("importRealm" in t.make) expect(t.make.importRealm, t.id).toMatch(/^gno\.land\/r\/g1[a-z0-9]+\/[a-z0-9_]+$/);
+  }
+  expect(ids).toEqual(expect.arrayContaining(["blank", "crowdfund", "guestbook", "poll", "tipjar", "rsvp"]));
+});

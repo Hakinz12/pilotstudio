@@ -34,10 +34,10 @@ var entries []*Entry
 func Sign(cur realm, name, message string) int {
 	name = strings.TrimSpace(name)
 	message = strings.TrimSpace(message)
-	if name == "" || len(name) > maxNameLen || !clean(name) {
+	if name == "" || len(name) > maxNameLen || !cleanText(name) {
 		panic(errName)
 	}
-	if message == "" || len(message) > maxMessageLen || !clean(message) {
+	if message == "" || len(message) > maxMessageLen || !cleanText(message) {
 		panic(errMessage)
 	}
 	id := len(entries) + 1
@@ -59,7 +59,7 @@ func LatestJSON() string {
 			out += ","
 		}
 		e := entries[i]
-		out += `{"id":` + strconv.Itoa(e.id) + `,"author":` + quote(e.author.String()) + `,"name":` + quote(e.name) + `,"message":` + quote(e.message) + `}`
+		out += `{"id":` + strconv.Itoa(e.id) + `,"author":` + jsonString(e.author.String()) + `,"name":` + jsonString(e.name) + `,"message":` + jsonString(e.message) + `}`
 		shown++
 	}
 	return out + "]"
@@ -79,41 +79,41 @@ func Render(_ string) string {
 
 // ---- internals ----------------------------------------------------------
 
-func clean(s string) bool {
-	for _, r := range s {
-		if r < 32 || r == 127 {
+// cleanText rejects control characters (and DEL), so values can sit safely in JSON and Markdown.
+func cleanText(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < 0x20 || s[i] == 0x7f {
 			return false
 		}
 	}
 	return true
 }
 
-// escape stops user text from becoming markdown formatting or links.
+// escape stops user text from turning into Markdown formatting or links.
 func escape(s string) string {
-	var b strings.Builder
-	for _, r := range s {
-		switch r {
+	out := ""
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
 		case '\\', '`', '*', '_', '[', ']', '<', '>', '#', '|':
-			b.WriteRune('\\')
+			out += "\\"
 		}
-		b.WriteRune(r)
+		out += s[i : i+1] // copy the raw byte so multi-byte UTF-8 stays intact
 	}
-	return b.String()
+	return out
 }
 
-func quote(s string) string {
-	var b strings.Builder
-	b.WriteByte('"')
-	for _, r := range s {
-		switch r {
+// jsonString quotes s as a JSON string. Input has already passed cleanText.
+func jsonString(s string) string {
+	out := `"`
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
 		case '"':
-			b.WriteString(`\"`)
+			out += `\"`
 		case '\\':
-			b.WriteString(`\\`)
+			out += `\\`
 		default:
-			b.WriteRune(r)
+			out += s[i : i+1]
 		}
 	}
-	b.WriteByte('"')
-	return b.String()
+	return out + `"`
 }

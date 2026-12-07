@@ -10,5 +10,7 @@ export const EXPLORER_BASE = "https://onyx.testnets.gno.land";
 export const CALL_GAS_WANTED = 10_000_000;
 export const CALL_GAS_FEE_UGNOT = 10_000;
 
-/** Where the guestbook template looks for its realm. Deploy templates/realms/guestbook under your own address. */
-export const GUESTBOOK_REALM_PATH = "gno.land/r/g1ftlysm769gg8zzda6egdq3jr8n9jmkkdgwqmyw/guestbook";
+/** The account the realm templates are deployed under (see templates/realms/deploy.sh). */
+export const TEMPLATE_REALM_OWNER = "g1ftlysm769gg8zzda6egdq3jr8n9jmkkdgwqmyw";
+export const templateRealmPath = (name: string): string => `gno.land/r/${TEMPLATE_REALM_OWNER}/${name}`;
+export const GUESTBOOK_REALM_PATH = templateRealmPath("guestbook");

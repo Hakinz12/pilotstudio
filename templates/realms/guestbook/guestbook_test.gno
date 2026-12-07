@@ -26,7 +26,7 @@ func TestSignAndRender(cur realm, t *testing.T) {
 
 	out := Render("")
 	uassert.True(t, strings.Contains(out, "2 message(s)"))
-	uassert.True(t, strings.Index(out, "Bob") < strings.Index(out, "Alice"), "newest first")
+	uassert.True(t, strings.Contains(out, "message(s).\n\n**Bob**"), "newest first")
 }
 
 func TestLatestJSON(cur realm, t *testing.T) {

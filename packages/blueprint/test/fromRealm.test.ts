@@ -128,3 +128,44 @@ describe("blueprintFromRealm", () => {
     expect(build(crowdfund, "x".repeat(200)).blueprint.name).toHaveLength(80);
   });
 });
+
+describe("the shipped realm templates all import into valid apps", () => {
+  const templates: Record<string, { fns: RealmFunctionInfo[]; actions: string[]; reads: string[] }> = {
+    guestbook: {
+      fns: [fn("Sign", [["name", "string"], ["message", "string"]], true, ["int"]), fn("EntryCount", [], false, ["int"]), fn("LatestJSON", [], false, ["string"]), fn("Render", [["_", "string"]], false, ["string"])],
+      actions: ["Sign"],
+      reads: ["EntryCount", "LatestJSON"],
+    },
+    poll: {
+      fns: [fn("CreatePoll", [["question", "string"], ["options", "string"]], true, ["int"]), fn("Vote", [["id", "int"], ["option", "int"]], true), fn("ClosePoll", [["id", "int"]], true), fn("PollCount", [], false, ["int"]), fn("PollJSON", [["id", "int"]], false, ["string"]), fn("ListJSON", [], false, ["string"]), fn("Render", [["path", "string"]], false, ["string"])],
+      actions: ["CreatePoll", "Vote", "ClosePoll"],
+      reads: ["PollCount", "ListJSON"],
+    },
+    tipjar: {
+      fns: [fn("CreateJar", [["title", "string"], ["description", "string"]], true, ["int"]), fn("Tip", [["id", "int"], ["name", "string"], ["message", "string"]], true), fn("Withdraw", [["id", "int"]], true), fn("JarCount", [], false, ["int"]), fn("JarJSON", [["id", "int"]], false, ["string"]), fn("ListJSON", [], false, ["string"]), fn("Render", [["path", "string"]], false, ["string"])],
+      actions: ["CreateJar", "Tip", "Withdraw"],
+      reads: ["JarCount", "ListJSON"],
+    },
+    rsvp: {
+      fns: [fn("CreateEvent", [["title", "string"], ["details", "string"], ["capacity", "int"]], true, ["int"]), fn("RSVP", [["id", "int"]], true), fn("CancelRSVP", [["id", "int"]], true), fn("CloseEvent", [["id", "int"]], true), fn("EventCount", [], false, ["int"]), fn("EventJSON", [["id", "int"]], false, ["string"]), fn("ListJSON", [], false, ["string"]), fn("Render", [["path", "string"]], false, ["string"])],
+      actions: ["CreateEvent", "RSVP", "CancelRSVP", "CloseEvent"],
+      reads: ["EventCount", "ListJSON"],
+    },
+  };
+  for (const [name, t] of Object.entries(templates)) {
+    it(`${name}`, () => {
+      const { blueprint, report } = build(t.fns, name);
+      expect(validateBlueprint(blueprint).errors).toEqual([]);
+      expect(report.actions).toEqual(t.actions);
+      expect(report.reads).toEqual(t.reads);
+      expect(report.render).toBe(true);
+    });
+  }
+
+  it("the tip jar's Tip action can carry GNOT", () => {
+    const { blueprint } = build(templates["tipjar"]!.fns);
+    const tip = nodesOfType(blueprint, "realmAction").find((n) => (n.props as { functionName?: string }).functionName === "Tip");
+    expect(tip).toBeDefined();
+    expect((tip!.props as { sendFromField?: string }).sendFromField).toBe("amount");
+  });
+});
