@@ -2,6 +2,7 @@ import { applyBlueprintPatch, type Blueprint, type BlueprintDiff } from "@pilots
 import type { Message, Proposal } from "@pilotstudio/assistant";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { DEFAULT_REALM_PATH } from "../config";
+import { DEMO_KINDS, demoStep } from "./demo";
 
 type Entry =
   | { kind: "user"; text: string }
@@ -20,14 +21,41 @@ interface Props {
   onApply(blueprint: Blueprint): void;
   /** Reports what the waiting proposal would change, or undefined when nothing is waiting. */
   onPreview?(preview: { blueprint: Blueprint; diff: BlueprintDiff } | undefined): void;
+  /** Increase to start the scripted demo from outside, for example from the command palette. */
+  demoSignal?: number;
 }
 
-export function Chat({ blueprint, onApply, onPreview }: Props) {
+export function Chat({ blueprint, onApply, onPreview, demoSignal = 0 }: Props) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [history, setHistory] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
+  // Scripted demo: how many of its steps have been played, or undefined when it is not running.
+  const [demoAt, setDemoAt] = useState<number>();
+
+  const playDemo = (index: number) => {
+    const kind = DEMO_KINDS[index];
+    const step = kind ? demoStep(kind, blueprint) : undefined;
+    if (!step) return setDemoAt(undefined);
+    setDemoAt(index + 1);
+    setEntries((prev) => [
+      ...prev.map((e) => (e.kind === "proposal" && e.status === "pending" ? { ...e, status: "rejected" as const, note: "Superseded" } : e)),
+      { kind: "user", text: step.prompt },
+      { kind: "assistant", text: step.reply },
+      { kind: "proposal", proposal: step.proposal, status: "pending" },
+    ]);
+  };
+  const lastDemoId = useRef(0);
+  useEffect(() => {
+    if (demoSignal > lastDemoId.current) {
+      lastDemoId.current = demoSignal;
+      setEntries([]);
+      setHistory([]);
+      playDemo(0);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demoSignal]);
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
@@ -119,6 +147,7 @@ export function Chat({ blueprint, onApply, onPreview }: Props) {
                 <button key={s} className="btn-quiet text-left" onClick={() => void send(s)} disabled={busy}>{s}</button>
               ))}
             </div>
+            <button className="btn-accent" onClick={() => playDemo(0)} disabled={busy}>▶ Play the guided demo</button>
             <p className="muted text-xs">I can change screens, forms, navigation and how they connect to the realm's existing functions. I can't write new on-chain code.</p>
           </div>
         )}
@@ -148,6 +177,18 @@ export function Chat({ blueprint, onApply, onPreview }: Props) {
             </div>
           );
         })}
+        {demoAt !== undefined && !waiting && entries.length > 0 && (
+          <div className="space-y-2 rounded-lg border p-3 text-sm" style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}>
+            {demoAt < DEMO_KINDS.length ? (
+              <>
+                <p className="muted text-xs">Guided demo: step {demoAt + 1} of {DEMO_KINDS.length}. These replies are scripted; type your own request to talk to the real AI.</p>
+                <button className="btn-accent" onClick={() => playDemo(demoAt)}>Next demo step</button>
+              </>
+            ) : (
+              <p>That's the tour. Now type your own request below and the real AI will propose it.</p>
+            )}
+          </div>
+        )}
         {busy && <p className="muted text-sm">Thinking…</p>}
         <div ref={end} />
       </div>
@@ -157,7 +198,7 @@ export function Chat({ blueprint, onApply, onPreview }: Props) {
         <button className="btn" type="submit" disabled={busy || draft.trim() === ""}>Send</button>
       </form>
       {entries.length > 0 && (
-        <button className="muted self-start text-xs underline" onClick={() => { setEntries([]); setHistory([]); }}>New conversation</button>
+        <button className="muted self-start text-xs underline" onClick={() => { setEntries([]); setHistory([]); setDemoAt(undefined); }}>New conversation</button>
       )}
     </div>
   );

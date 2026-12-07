@@ -49,6 +49,7 @@ export function App() {
   const [notice, setNotice] = useState<string>();
   const [menu, setMenu] = useState(false);
   const [palette, setPalette] = useState(false);
+  const [demoSignal, setDemoSignal] = useState(0);
   const [share, setShare] = useState<{ url: string | undefined } | undefined>();
   const [copied, setCopied] = useState(false);
   const [focus, setFocus] = useState<{ id: string; seq: number }>();
@@ -92,6 +93,7 @@ export function App() {
 
   const commands: Command[] = [
     ...VIEWS.filter((v) => !v.mobileOnly).map((v): Command => ({ id: `view-${v.id}`, title: v.label, group: "Go to", run: () => setView(v.id) })),
+    { id: "act-demo", title: "Play the guided demo", group: "Action", keywords: "tour walkthrough sample prompts try", run: () => { setView(window.matchMedia("(min-width: 1024px)").matches ? "split" : "chat"); setDemoSignal((n) => n + 1); } },
     { id: "act-undo", title: "Undo", group: "Action", hint: "Ctrl+Z", run: undo },
     { id: "act-redo", title: "Redo", group: "Action", hint: "Ctrl+Shift+Z", run: redo },
     { id: "act-open", title: "Open the finished app", group: "Action", keywords: "player launch", run: openApp },
@@ -239,7 +241,7 @@ export function App() {
 
         <Splitter label="AI assistant" onDrag={(dx) => setSize("chat", layout.chat - dx)} onReset={() => resetLayout("chat")} />
         <section aria-label="AI assistant" className={`min-h-0 min-w-0 border-l p-3 lg:w-[var(--chat-w)] lg:shrink-0 ${view === "chat" ? "flex-1" : "hidden lg:block"}`} style={{ borderColor: "var(--line)", background: "var(--panel)", "--chat-w": `${layout.chat}px` } as CSSProperties}>
-          <Chat key={blueprint.id} blueprint={blueprint} onApply={setBlueprint} onPreview={setPreview} />
+          <Chat key={blueprint.id} blueprint={blueprint} onApply={setBlueprint} onPreview={setPreview} demoSignal={demoSignal} />
         </section>
       </div>
 
