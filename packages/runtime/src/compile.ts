@@ -267,6 +267,11 @@ export function compileBlueprint(bp: Blueprint): CompileResult {
     app: {
       id: bp.id,
       title: application.props.title,
+      look: {
+        ...(application.props.accent ? { accent: application.props.accent } : {}),
+        ...(application.props.tagline ? { tagline: application.props.tagline } : {}),
+        ...(application.props.logo ? { logo: application.props.logo } : {}),
+      },
       network: bp.network,
       homePageId: home?.id,
       homeRoute: home?.route ?? "/",

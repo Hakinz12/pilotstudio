@@ -42,6 +42,7 @@ import {
 } from "@pilotstudio/blueprint";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NODE_COLORS, subtitle, typeLabel } from "./describe";
+import { LookEditor } from "./Look";
 
 interface NodeData extends Record<string, unknown> {
   node: BlueprintNode;
@@ -379,7 +380,7 @@ function Inspector({
       </div>
     );
   }
-  return <NodeInspector key={node!.id} node={node!} issues={issues} run={run} clear={clear} />;
+  return <NodeInspector key={node!.type === "application" ? `${node!.id}:${JSON.stringify(node!.props)}` : node!.id} node={node!} issues={issues} run={run} clear={clear} />;
 }
 
 function NodeInspector({ node, issues, run, clear }: { node: BlueprintNode; issues: ValidationIssue[]; run(fn: (bp: Blueprint) => Blueprint): void; clear(): void }) {
@@ -420,6 +421,15 @@ function NodeInspector({ node, issues, run, clear }: { node: BlueprintNode; issu
         <span className="muted text-xs">Name</span>
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
       </label>
+      {node.type === "application" && (
+        <LookEditor
+          value={{ accent: node.props.accent, tagline: node.props.tagline ?? "", logo: node.props.logo ?? "" }}
+          onChange={(next) => {
+            const clean = Object.fromEntries(Object.entries(next).map(([k, v]) => [k, v === "" ? undefined : v]));
+            run((bp) => updateNode(bp, node.id, { props: clean }));
+          }}
+        />
+      )}
       <label className="block space-y-1">
         <span className="muted text-xs">Properties (JSON)</span>
         <textarea className="input font-mono text-xs" rows={Math.min(12, props.split("\n").length + 1)} value={props} onChange={(e) => setProps(e.target.value)} spellCheck={false} />

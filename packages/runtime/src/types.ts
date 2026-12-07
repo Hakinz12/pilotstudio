@@ -105,9 +105,17 @@ export interface Diagnostic {
   nodeId?: string;
 }
 
+export interface AppLook {
+  accent?: string;
+  tagline?: string;
+  logo?: string;
+}
+
 export interface RuntimeApp {
   id: string;
   title: string;
+  /** Branding chosen by the app's author. */
+  look: AppLook;
   network: NetworkConfig;
   homePageId: string | undefined;
   homeRoute: string;

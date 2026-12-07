@@ -20113,7 +20113,16 @@ var field = external_exports.strictObject({
   required: external_exports.boolean()
 });
 var propsSchemas = {
-  application: external_exports.strictObject({ title, homePageId: idSchema.optional() }),
+  application: external_exports.strictObject({
+    title,
+    homePageId: idSchema.optional(),
+    /** Brand colour of the finished app, as #rrggbb. */
+    accent: external_exports.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a colour like #2dd4bf").optional(),
+    /** A short line under the app name. */
+    tagline: shortText.optional(),
+    /** One emoji or a few letters shown beside the name. Plain text only. */
+    logo: external_exports.string().max(8).optional()
+  }),
   page: external_exports.strictObject({ route, title }),
   component: external_exports.strictObject({ kind: external_exports.enum(["text", "button", "list", "card", "custom"]), label: shortText }),
   navigation: external_exports.strictObject({ label: shortText }),

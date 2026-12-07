@@ -1,3 +1,4 @@
+import { lookStyle } from "./look";
 import { Markdown } from "./Markdown";
 import { buildCallTx, formatGnot } from "@pilotstudio/gno-client";
 import {
@@ -105,7 +106,15 @@ export function Preview({ app, wallet }: { app: RuntimeApp; wallet: WalletState 
         setTick((t) => t + 1);
         return { ok: true };
       } catch (error) {
-        setNotice({ kind: "error", text: error instanceof Error && error.message ? error.message : `${action.name} failed.` });
+        const raw = error instanceof Error && error.message ? error.message : `${action.name} failed.`;
+        // An account that has never been funded on this chain reports these two errors.
+        const unfunded = /InvalidPubKey|insufficient (funds|coins)/i.test(raw);
+        setNotice({
+          kind: "error",
+          text: unfunded
+            ? `${raw} This usually means the connected Adena account has no GNOT on the Onyx testnet. Fund it from the testnet faucet, make sure Adena is switched to Onyx (onyx-1), then try again.`
+            : raw,
+        });
         applyEffects(onError);
         return { ok: false };
       } finally {
@@ -124,9 +133,15 @@ export function Preview({ app, wallet }: { app: RuntimeApp; wallet: WalletState 
   const ctx: Ctx = { app, results, scope, wallet, go, execute, busy, path, refresh: () => setTick((t) => t + 1) };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
+    <div className="mx-auto max-w-2xl space-y-4" style={lookStyle(app.look)}>
       <header className="card flex flex-wrap items-center justify-between gap-3">
-        <button className="text-lg font-bold" onClick={() => go(app.homeRoute)}>{app.title}</button>
+        <button className="flex items-center gap-2 text-left" onClick={() => go(app.homeRoute)}>
+          {app.look.logo && <span aria-hidden="true" className="grid h-9 min-w-9 place-items-center rounded-lg px-1.5 text-lg" style={{ background: "var(--accent)", color: "var(--accent-ink)" }}>{app.look.logo}</span>}
+          <span>
+            <span className="block text-lg font-bold leading-tight">{app.title}</span>
+            {app.look.tagline && <span className="muted block text-xs">{app.look.tagline}</span>}
+          </span>
+        </button>
         <div className="flex flex-wrap items-center gap-2">{app.chrome.map((el) => <Element key={el.id} el={el} ctx={ctx} />)}</div>
       </header>
 

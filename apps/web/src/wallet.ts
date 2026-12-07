@@ -1,5 +1,6 @@
 import type { CallTx } from "@pilotstudio/gno-client";
 import { useCallback, useEffect, useState } from "react";
+import { ONYX_CHAIN_ID, ONYX_CHAIN_NAME, ONYX_RPC_PUBLIC } from "./config";
 
 /*
  * Adena wallet bridge. Adena injects `window.adena`. The calls below follow Adena's documented
@@ -17,12 +18,33 @@ interface Adena {
   AddEstablish(name: string): Promise<AdenaResponse>;
   GetAccount(): Promise<AdenaResponse>;
   DoContract(payload: unknown): Promise<AdenaResponse>;
+  GetNetwork?(): Promise<AdenaResponse>;
+  AddNetwork?(payload: unknown): Promise<AdenaResponse>;
+  SwitchNetwork?(chainId: string): Promise<AdenaResponse>;
 }
 
 const adena = (): Adena | undefined => (globalThis as unknown as { adena?: Adena }).adena;
 const SITE_NAME = "PilotStudio";
 
 export class WalletError extends Error {}
+
+/**
+ * Makes sure Adena is on the Onyx testnet. A wallet on another network has no account (or no funds) on
+ * Onyx, which shows up as "insufficient funds" or InvalidPubKeyError, so fail early with a clear message.
+ */
+async function ensureOnyx(wallet: Adena): Promise<void> {
+  if (!wallet.GetNetwork) return;
+  const current = (await wallet.GetNetwork().catch(() => undefined))?.data?.["chainId"];
+  if (current === ONYX_CHAIN_ID) return;
+  await wallet.AddNetwork?.({ chainId: ONYX_CHAIN_ID, chainName: ONYX_CHAIN_NAME, rpcUrl: ONYX_RPC_PUBLIC }).catch(() => undefined);
+  const switched = await wallet.SwitchNetwork?.(ONYX_CHAIN_ID).catch(() => undefined);
+  const now = (await wallet.GetNetwork().catch(() => undefined))?.data?.["chainId"];
+  if (switched?.status === "failure" || now !== ONYX_CHAIN_ID) {
+    throw new WalletError(
+      `Adena is on ${typeof current === "string" ? current : "another network"}. Open Adena, add the Onyx testnet (chain id ${ONYX_CHAIN_ID}, RPC ${ONYX_RPC_PUBLIC}) and switch to it, then try again.`,
+    );
+  }
+}
 
 export interface WalletState {
   installed: boolean;
@@ -60,6 +82,7 @@ export function useWallet(): WalletState {
       // Adena reports "already connected" as a failure, but then GetAccount works, so carry on.
       const already = established.type === "ALREADY_CONNECTED" || /already connected/i.test(established.message ?? "");
       if (established.status === "failure" && !already) throw new WalletError(established.message ?? "The connection was declined.");
+      await ensureOnyx(wallet);
       const account = await wallet.GetAccount();
       const found = account.data?.address;
       if (account.status === "failure" || !found) throw new WalletError(account.message ?? "Could not read the account.");
@@ -74,6 +97,7 @@ export function useWallet(): WalletState {
   const send = useCallback(async (tx: CallTx) => {
     const wallet = adena();
     if (!wallet) throw new WalletError("Adena wallet was not found.");
+    await ensureOnyx(wallet);
     const result = await wallet.DoContract(tx);
     if (result.status === "failure") throw new WalletError(result.message ?? "The transaction was rejected.");
     return result.data?.hash ?? "";

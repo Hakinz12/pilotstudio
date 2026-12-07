@@ -88,7 +88,16 @@ const field = z.strictObject({
 // ---- per-node properties ----------------------------------------------------
 
 export const propsSchemas = {
-  application: z.strictObject({ title, homePageId: idSchema.optional() }),
+  application: z.strictObject({
+    title,
+    homePageId: idSchema.optional(),
+    /** Brand colour of the finished app, as #rrggbb. */
+    accent: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a colour like #2dd4bf").optional(),
+    /** A short line under the app name. */
+    tagline: shortText.optional(),
+    /** One emoji or a few letters shown beside the name. Plain text only. */
+    logo: z.string().max(8).optional(),
+  }),
   page: z.strictObject({ route, title }),
   component: z.strictObject({ kind: z.enum(["text", "button", "list", "card", "custom"]), label: shortText }),
   navigation: z.strictObject({ label: shortText }),
