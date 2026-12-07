@@ -1,6 +1,6 @@
 import { compileBlueprint } from "@pilotstudio/runtime";
 import { validateBlueprint, type Blueprint, type BlueprintDiff } from "@pilotstudio/blueprint";
-import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Canvas } from "./canvas/Canvas";
 import { Chat } from "./chat/Chat";
 import { ImportDialog } from "./import/ImportDialog";
@@ -32,7 +32,7 @@ const VIEWS: { id: View; label: string; icon: () => ReactNode; mobileOnly?: bool
 ];
 
 export function App() {
-  const { state, blueprint, setBlueprint, create, open, rename, duplicate, remove, reset, storageError } = useProjects();
+  const { state, blueprint, setBlueprint, create, open, rename, duplicate, remove, reset, storageError, undo, redo, canUndo, canRedo } = useProjects();
   const wallet = useWallet();
   const [theme, toggleTheme] = useTheme();
   const { layout, set: setSize, reset: resetLayout } = useLayout();
@@ -48,6 +48,20 @@ export function App() {
   const [focus, setFocus] = useState<{ id: string; seq: number }>();
   const compiled = useMemo(() => compileBlueprint(blueprint), [blueprint]);
   const problems = useMemo(() => validateBlueprint(blueprint).errors.length, [blueprint]);
+
+  // Ctrl/Cmd+Z undoes and Ctrl/Cmd+Shift+Z (or Ctrl+Y) redoes, except while typing in a field that has its own undo.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.closest("input, textarea, select, [contenteditable=true], .cm-editor") !== null)) return;
+      const key = e.key.toLowerCase();
+      if (key === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
+      else if ((key === "z" && e.shiftKey) || key === "y") { e.preventDefault(); redo(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [undo, redo]);
 
   const openApp = () => void playerUrl(blueprint).then((url) => window.open(url, "_blank", "noopener"));
   const copyLink = () =>
@@ -107,6 +121,10 @@ export function App() {
         <button className="btn-quiet !py-1 max-w-[14rem] truncate" title="Projects" onClick={() => setProjectsOpen("mine")}>{blueprint.name} ▾</button>
         <span className="chip mono hidden md:inline-flex"><span className="dot dot-ok" />{blueprint.network.chainId}</span>
         <div className="ml-auto flex items-center gap-2">
+          <div className="flex items-center" role="group" aria-label="History">
+            <button className="btn-quiet !px-2" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>↶</button>
+            <button className="btn-quiet !px-2" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={redo}>↷</button>
+          </div>
           <button className="btn-quiet hidden lg:inline-flex" onClick={() => setImporting({})}>Import realm</button>
           <button className="btn-quiet hidden lg:inline-flex" disabled={!compiled.ok} onClick={copyLink}>{copied ? "Link copied" : "Copy app link"}</button>
           <button className="btn" disabled={!compiled.ok} title={compiled.ok ? "Open the finished app in its own tab" : "Fix the blueprint problems first"} onClick={openApp}>Open app</button>
