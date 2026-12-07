@@ -1,6 +1,6 @@
 import { compileBlueprint } from "@pilotstudio/runtime";
 import { validateBlueprint } from "@pilotstudio/blueprint";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Canvas } from "./canvas/Canvas";
 import { Chat } from "./chat/Chat";
 import { ImportDialog } from "./import/ImportDialog";
@@ -9,6 +9,8 @@ import { Preview } from "./preview/Preview";
 import { PreviewBoundary } from "./preview/Boundary";
 import { ExplainView } from "./explain/ExplainView";
 import { explainApp } from "./explain/explain";
+import { Splitter } from "./shell/Splitter";
+import { useLayout } from "./shell/layout";
 import { Tree } from "./shell/Tree";
 import { Welcome, hasSeenWelcome, markWelcomeSeen } from "./shell/Welcome";
 import { blankBlueprint } from "./templates";
@@ -33,6 +35,8 @@ export function App() {
   const { state, blueprint, setBlueprint, create, open, rename, duplicate, remove, reset, storageError } = useProjects();
   const wallet = useWallet();
   const [theme, toggleTheme] = useTheme();
+  const { layout, set: setSize, reset: resetLayout } = useLayout();
+  const splitRef = useRef<HTMLDivElement | null>(null);
   const [view, setView] = useState<View>("split");
   const [importing, setImporting] = useState<{ path?: string } | undefined>();
   const [projectsOpen, setProjectsOpen] = useState<false | "mine" | "new">(false);
@@ -84,9 +88,10 @@ export function App() {
   // Desktop shows the chosen view plus the assistant on the right. On a phone each view fills the screen.
   const explanation = useMemo(() => (compiled.ok ? explainApp(compiled.app) : undefined), [compiled]);
   const centre = view === "chat" ? null : view === "explain" ? (explanation ? <ExplainView explanation={explanation} /> : <div className="card">Fix the blueprint problems first, then this page can explain the app.</div>) : view === "graph" ? graph : view === "app" ? <div className="h-full overflow-y-auto">{app}</div> : view === "json" ? <JsonEditor key={blueprint.id} blueprint={blueprint} onApply={setBlueprint} /> : (
-    <div className="grid h-full min-h-0 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-      <div className="min-h-[24rem] min-w-0 lg:min-h-0">{graph}</div>
-      <div className="min-h-0 min-w-0 overflow-y-auto">{app}</div>
+    <div ref={splitRef} className="flex h-full min-h-0 flex-col gap-3 lg:flex-row lg:gap-0" style={{ "--graph-pct": `${layout.split * 100}%` } as CSSProperties}>
+      <div className="min-h-[24rem] min-w-0 lg:min-h-0 lg:w-[var(--graph-pct)] lg:shrink-0">{graph}</div>
+      <Splitter label="graph and app" onDrag={(dx) => setSize("split", layout.split + dx / Math.max(1, splitRef.current?.clientWidth ?? 1))} onReset={() => resetLayout("split")} />
+      <div className="min-h-0 min-w-0 overflow-y-auto lg:flex-1 lg:pl-4">{app}</div>
     </div>
   );
 
@@ -113,6 +118,7 @@ export function App() {
                 <button role="menuitem" className="tree-row lg:hidden" disabled={!compiled.ok} onClick={copyLink}>Copy app link</button>
                 <button role="menuitem" className="tree-row" onClick={() => setWelcome(true)}>Welcome tour</button>
                 <button role="menuitem" className="tree-row" onClick={toggleTheme}>{theme === "dark" ? "Light mode" : "Dark mode"}</button>
+                <button role="menuitem" className="tree-row hidden lg:block" onClick={() => resetLayout()}>Reset layout</button>
                 <button role="menuitem" className="tree-row" onClick={reset}>Reset example</button>
               </div>
             )}
@@ -173,13 +179,15 @@ export function App() {
           </div>
         </nav>
 
-        <aside className="tree hidden w-56 shrink-0 xl:block" aria-label="Project">
+        <aside className="tree hidden shrink-0 xl:block" style={{ width: layout.tree }} aria-label="Project">
           <Tree blueprint={blueprint} selectedId={focus?.id} onSelect={select} />
         </aside>
+        <div className="hidden xl:contents"><Splitter label="structure panel" onDrag={(dx) => setSize("tree", layout.tree + dx)} onReset={() => resetLayout("tree")} /></div>
 
         <main className={`min-h-0 min-w-0 flex-1 p-3 ${view === "chat" ? "hidden lg:block" : ""}`}>{centre ?? <div className="hidden h-full lg:block">{graph}</div>}</main>
 
-        <section aria-label="AI assistant" className={`min-h-0 min-w-0 border-l p-3 lg:w-[22rem] lg:shrink-0 ${view === "chat" ? "flex-1" : "hidden lg:block"}`} style={{ borderColor: "var(--line)", background: "var(--panel)" }}>
+        <Splitter label="AI assistant" onDrag={(dx) => setSize("chat", layout.chat - dx)} onReset={() => resetLayout("chat")} />
+        <section aria-label="AI assistant" className={`min-h-0 min-w-0 border-l p-3 lg:w-[var(--chat-w)] lg:shrink-0 ${view === "chat" ? "flex-1" : "hidden lg:block"}`} style={{ borderColor: "var(--line)", background: "var(--panel)", "--chat-w": `${layout.chat}px` } as CSSProperties}>
           <Chat key={blueprint.id} blueprint={blueprint} onApply={setBlueprint} />
         </section>
       </div>
