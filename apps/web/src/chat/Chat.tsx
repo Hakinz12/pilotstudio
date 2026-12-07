@@ -1,6 +1,6 @@
-import { applyBlueprintPatch, type Blueprint } from "@pilotstudio/blueprint";
+import { applyBlueprintPatch, type Blueprint, type BlueprintDiff } from "@pilotstudio/blueprint";
 import type { Message, Proposal } from "@pilotstudio/assistant";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { DEFAULT_REALM_PATH } from "../config";
 
 type Entry =
@@ -18,9 +18,11 @@ const SUGGESTIONS = ["What does this app do?", "Add an About page with a link in
 interface Props {
   blueprint: Blueprint;
   onApply(blueprint: Blueprint): void;
+  /** Reports what the waiting proposal would change, or undefined when nothing is waiting. */
+  onPreview?(preview: { blueprint: Blueprint; diff: BlueprintDiff } | undefined): void;
 }
 
-export function Chat({ blueprint, onApply }: Props) {
+export function Chat({ blueprint, onApply, onPreview }: Props) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [history, setHistory] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
@@ -30,6 +32,23 @@ export function Chat({ blueprint, onApply }: Props) {
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
   }, [entries, busy]);
+
+  // The newest unanswered proposal is shown ghosted on the canvas until it is applied or rejected.
+  const waiting = useMemo(() => {
+    for (let i = entries.length - 1; i >= 0; i--) {
+      const e = entries[i];
+      if (e?.kind === "proposal" && e.status === "pending") return e.proposal;
+    }
+    return undefined;
+  }, [entries]);
+  const onPreviewRef = useRef(onPreview);
+  onPreviewRef.current = onPreview;
+  useEffect(() => {
+    if (!waiting) return onPreviewRef.current?.(undefined);
+    const result = applyBlueprintPatch(blueprint, waiting.patch);
+    onPreviewRef.current?.(result.ok ? { blueprint: result.blueprint, diff: result.diff } : undefined);
+  }, [waiting, blueprint]);
+  useEffect(() => () => onPreviewRef.current?.(undefined), []);
 
   const send = async (text: string) => {
     const message = text.trim();
@@ -94,7 +113,7 @@ export function Chat({ blueprint, onApply }: Props) {
       <div className="card min-h-[18rem] flex-1 space-y-3 overflow-y-auto" role="log" aria-live="polite" aria-label="Conversation with the assistant">
         {entries.length === 0 && (
           <div className="space-y-3 text-sm">
-            <p>Describe a change to your app and I'll propose it. Nothing is applied until you approve it.</p>
+            <p>Describe a change to your app and I'll propose it. Nothing is applied until you approve it, and you'll see the change ghosted on the graph first.</p>
             <div className="flex flex-wrap gap-2">
               {SUGGESTIONS.map((s) => (
                 <button key={s} className="btn-quiet text-left" onClick={() => void send(s)} disabled={busy}>{s}</button>

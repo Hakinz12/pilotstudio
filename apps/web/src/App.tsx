@@ -1,5 +1,5 @@
 import { compileBlueprint } from "@pilotstudio/runtime";
-import { validateBlueprint } from "@pilotstudio/blueprint";
+import { validateBlueprint, type Blueprint, type BlueprintDiff } from "@pilotstudio/blueprint";
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Canvas } from "./canvas/Canvas";
 import { Chat } from "./chat/Chat";
@@ -38,6 +38,7 @@ export function App() {
   const { layout, set: setSize, reset: resetLayout } = useLayout();
   const splitRef = useRef<HTMLDivElement | null>(null);
   const [view, setView] = useState<View>("split");
+  const [preview, setPreview] = useState<{ blueprint: Blueprint; diff: BlueprintDiff } | undefined>();
   const [importing, setImporting] = useState<{ path?: string } | undefined>();
   const [projectsOpen, setProjectsOpen] = useState<false | "mine" | "new">(false);
   const [welcome, setWelcome] = useState(() => !hasSeenWelcome());
@@ -64,7 +65,7 @@ export function App() {
     setFocus({ id, seq: (focus?.seq ?? 0) + 1 });
   };
 
-  const graph = <Canvas key={blueprint.id} blueprint={blueprint} onChange={setBlueprint} {...(focus ? { focus } : {})} />;
+  const graph = <Canvas key={blueprint.id} blueprint={blueprint} onChange={setBlueprint} {...(focus ? { focus } : {})} {...(preview ? { ghost: preview } : {})} />;
   const app = (
     <div className="frame mx-auto flex max-h-full w-full max-w-[34rem] flex-col" id="live-preview">
       <div className="frame-bar">
@@ -188,7 +189,7 @@ export function App() {
 
         <Splitter label="AI assistant" onDrag={(dx) => setSize("chat", layout.chat - dx)} onReset={() => resetLayout("chat")} />
         <section aria-label="AI assistant" className={`min-h-0 min-w-0 border-l p-3 lg:w-[var(--chat-w)] lg:shrink-0 ${view === "chat" ? "flex-1" : "hidden lg:block"}`} style={{ borderColor: "var(--line)", background: "var(--panel)", "--chat-w": `${layout.chat}px` } as CSSProperties}>
-          <Chat key={blueprint.id} blueprint={blueprint} onApply={setBlueprint} />
+          <Chat key={blueprint.id} blueprint={blueprint} onApply={setBlueprint} onPreview={setPreview} />
         </section>
       </div>
 

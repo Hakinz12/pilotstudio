@@ -34,6 +34,7 @@ import {
   updateNode,
   validateBlueprint,
   type Blueprint,
+  type BlueprintDiff,
   type BlueprintNode,
   type EdgeType,
   type NodeType,
@@ -46,25 +47,32 @@ interface NodeData extends Record<string, unknown> {
   node: BlueprintNode;
   errors: number;
   warnings: number;
+  /** Set while an assistant proposal is being previewed. */
+  ghost?: "added" | "changed" | "removed";
 }
 type FlowNode = Node<NodeData, "bp">;
 
 function BlueprintNodeView({ data, selected }: NodeProps<FlowNode>) {
-  const { node, errors, warnings } = data;
+  const { node, errors, warnings, ghost } = data;
   const color = NODE_COLORS[node.type];
+  const ghostColor = ghost === "added" ? "var(--ok, #22a06b)" : ghost === "removed" ? "var(--danger)" : "#d99a00";
   return (
     <div
       className="w-44 overflow-hidden rounded-lg text-left shadow-sm"
       style={{
         background: "var(--panel)",
-        border: `2px solid ${errors > 0 ? "var(--danger)" : selected ? "var(--accent)" : "var(--line)"}`,
+        border: ghost ? `2px dashed ${ghostColor}` : `2px solid ${errors > 0 ? "var(--danger)" : selected ? "var(--accent)" : "var(--line)"}`,
         color: "var(--ink)",
+        opacity: ghost === "removed" ? 0.6 : 1,
+        boxShadow: ghost ? `0 0 0 3px color-mix(in srgb, ${ghostColor} 25%, transparent)` : undefined,
       }}
+      data-ghost={ghost}
     >
       <Handle type="target" position={Position.Left} />
       <div className="flex items-center justify-between px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-white" style={{ background: color }}>
         <span>{typeLabel(node.type)}</span>
-        {(errors > 0 || warnings > 0) && (
+        {ghost && <span className="rounded bg-white/90 px-1 text-[10px]" style={{ color: ghostColor }}>{ghost === "added" ? "NEW" : ghost === "removed" ? "REMOVED" : "CHANGED"}</span>}
+        {!ghost && (errors > 0 || warnings > 0) && (
           <span title={`${errors} error(s), ${warnings} warning(s)`} className="rounded bg-white/90 px-1 text-[10px]" style={{ color: errors > 0 ? "#b42318" : "#7a5b00" }}>
             {errors > 0 ? `${errors} !` : `${warnings} ?`}
           </span>
@@ -86,6 +94,8 @@ interface Props {
   onChange(blueprint: Blueprint): void;
   /** Ask the canvas to select and centre a node (used by the tree panel). `seq` makes repeat requests count. */
   focus?: { id: string; seq: number };
+  /** A proposed change shown on top of the blueprint. While set, the canvas is read-only. */
+  ghost?: { blueprint: Blueprint; diff: BlueprintDiff };
 }
 
 export function Canvas(props: Props) {
@@ -98,7 +108,9 @@ export function Canvas(props: Props) {
 
 type Selection = { kind: "node"; id: string } | { kind: "edge"; id: string } | undefined;
 
-function Inner({ blueprint, onChange, focus }: Props) {
+function Inner({ blueprint: real, onChange, focus, ghost }: Props) {
+  // While previewing, the canvas draws the proposed blueprint plus the nodes and links it would remove.
+  const blueprint = ghost ? ghost.blueprint : real;
   const rf = useReactFlow();
   const wrapper = useRef<HTMLDivElement>(null);
   const [message, setMessage] = useState<{ kind: "error" | "info"; text: string }>();
@@ -129,35 +141,42 @@ function Inner({ blueprint, onChange, focus }: Props) {
   }, [issues]);
 
   // Canvas state mirrors the blueprint. Positions are applied while dragging and saved when the drag ends.
-  const derived = useMemo<FlowNode[]>(
-    () =>
-      sortedNodes(blueprint).map((node, index) => ({
-        id: node.id,
-        type: "bp",
-        position: blueprint.layout[node.id] ?? { x: (index % 5) * 260, y: Math.floor(index / 5) * 130 },
-        data: { node, errors: byNode.get(node.id)?.errors ?? 0, warnings: byNode.get(node.id)?.warnings ?? 0 },
-        deletable: node.type !== "application",
-      })),
-    [blueprint, byNode],
-  );
+  const derived = useMemo<FlowNode[]>(() => {
+    const status = new Map<string, "added" | "changed" | "removed">();
+    if (ghost) {
+      for (const n of ghost.diff.nodes.added) status.set(n.id, "added");
+      for (const c of ghost.diff.nodes.changed) status.set(c.id, "changed");
+      for (const n of ghost.diff.nodes.removed) status.set(n.id, "removed");
+    }
+    const list = [...sortedNodes(blueprint), ...(ghost ? ghost.diff.nodes.removed : [])];
+    return list.map((node, index) => ({
+      id: node.id,
+      type: "bp",
+      position: blueprint.layout[node.id] ?? real.layout[node.id] ?? { x: (index % 5) * 260, y: Math.floor(index / 5) * 130 },
+      data: { node, errors: byNode.get(node.id)?.errors ?? 0, warnings: byNode.get(node.id)?.warnings ?? 0, ...(status.has(node.id) ? { ghost: status.get(node.id) } : {}) },
+      deletable: !ghost && node.type !== "application",
+      draggable: !ghost,
+      connectable: !ghost,
+    }));
+  }, [blueprint, byNode, ghost, real]);
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(derived);
   useEffect(() => {
     setNodes(derived);
   }, [derived, setNodes]);
 
-  const edges = useMemo<Edge[]>(
-    () =>
-      sortedEdges(blueprint).map((edge) => ({
-        id: edge.id,
-        source: edge.source,
-        target: edge.target,
-        label: edge.props.label ?? `${EDGE_LABELS[edge.type]}${edge.props.order !== undefined ? ` #${edge.props.order}` : ""}`,
-        animated: edge.type === "requiresWallet",
-        style: { strokeWidth: 1.5 },
-        labelStyle: { fontSize: 10 },
-      })),
-    [blueprint],
-  );
+  const edges = useMemo<Edge[]>(() => {
+    const added = new Set(ghost?.diff.edges.added.map((e) => e.id));
+    const removed = new Set(ghost?.diff.edges.removed.map((e) => e.id));
+    return [...sortedEdges(blueprint), ...(ghost ? ghost.diff.edges.removed : [])].map((edge) => ({
+      id: edge.id,
+      source: edge.source,
+      target: edge.target,
+      label: edge.props.label ?? `${EDGE_LABELS[edge.type]}${edge.props.order !== undefined ? ` #${edge.props.order}` : ""}`,
+      animated: edge.type === "requiresWallet",
+      style: added.has(edge.id) ? { strokeWidth: 2, stroke: "var(--ok, #22a06b)", strokeDasharray: "6 4" } : removed.has(edge.id) ? { strokeWidth: 2, stroke: "var(--danger)", strokeDasharray: "2 4", opacity: 0.6 } : { strokeWidth: 1.5 },
+      labelStyle: { fontSize: 10 },
+    }));
+  }, [blueprint, ghost]);
 
   const run = useCallback(
     (fn: (bp: Blueprint) => Blueprint) => {
@@ -236,11 +255,19 @@ function Inner({ blueprint, onChange, focus }: Props) {
       )}
 
       <div ref={wrapper} className="card relative min-h-[22rem] flex-1 overflow-hidden !p-0">
+        {ghost && (
+          <div role="status" className="absolute left-3 top-3 z-10 rounded-lg px-3 py-1.5 text-xs font-semibold shadow-lg" style={{ background: "var(--panel)", border: "1px solid var(--accent)" }}>
+            Previewing a proposed change: <span style={{ color: "var(--ok, #22a06b)" }}>+{ghost.diff.nodes.added.length} new</span> · <span style={{ color: "#d99a00" }}>{ghost.diff.nodes.changed.length} changed</span> · <span style={{ color: "var(--danger)" }}>−{ghost.diff.nodes.removed.length} removed</span>
+          </div>
+        )}
         <ReactFlow
           nodes={nodes}
           edges={edges}
           nodeTypes={nodeTypes}
           onNodesChange={onNodesChange}
+          nodesDraggable={!ghost}
+          nodesConnectable={!ghost}
+          elementsSelectable={!ghost}
           onNodeClick={(_, node) => setSelection({ kind: "node", id: node.id })}
           onNodeDragStop={(_, node) => run((bp) => moveNode(bp, node.id, node.position))}
           onConnect={onConnect}
@@ -265,13 +292,13 @@ function Inner({ blueprint, onChange, focus }: Props) {
           onPaneClick={() => setSelection(undefined)}
           fitView
           minZoom={0.2}
-          deleteKeyCode={["Delete", "Backspace"]}
+          deleteKeyCode={ghost ? null : ["Delete", "Backspace"]}
         >
           <Background />
           <Controls showInteractive={false} />
         </ReactFlow>
 
-        {(selectedNode || selectedEdge) && (
+        {!ghost && (selectedNode || selectedEdge) && (
           <div className="absolute bottom-3 right-3 top-3 z-10 w-72 max-w-[85%] overflow-y-auto shadow-lg" style={{ borderRadius: "0.75rem" }}>
             <Inspector
               blueprint={blueprint}
