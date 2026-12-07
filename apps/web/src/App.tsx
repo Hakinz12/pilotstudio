@@ -1,5 +1,5 @@
 import { compileBlueprint } from "@pilotstudio/runtime";
-import { validateBlueprint, type Blueprint, type BlueprintDiff } from "@pilotstudio/blueprint";
+import { sortedNodes, validateBlueprint, type Blueprint, type BlueprintDiff } from "@pilotstudio/blueprint";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Canvas } from "./canvas/Canvas";
 import { Chat } from "./chat/Chat";
@@ -9,11 +9,14 @@ import { Preview } from "./preview/Preview";
 import { PreviewBoundary } from "./preview/Boundary";
 import { ExplainView } from "./explain/ExplainView";
 import { explainApp } from "./explain/explain";
+import { CommandPalette } from "./palette/CommandPalette";
+import type { Command } from "./palette/search";
 import { Splitter } from "./shell/Splitter";
 import { useLayout } from "./shell/layout";
 import { Tree } from "./shell/Tree";
 import { Welcome, hasSeenWelcome, markWelcomeSeen } from "./shell/Welcome";
 import { blankBlueprint } from "./templates";
+import { typeLabel } from "./canvas/describe";
 import { IconApp, IconChat, IconCode, IconFolder, IconInfo, IconGraph, IconLink, IconMoon, IconMore, IconReset, IconSplit, IconSun, Logo } from "./shell/icons";
 import { ProjectsDialog } from "./projects/ProjectsDialog";
 import { useProjects } from "./store";
@@ -44,6 +47,7 @@ export function App() {
   const [welcome, setWelcome] = useState(() => !hasSeenWelcome());
   const [notice, setNotice] = useState<string>();
   const [menu, setMenu] = useState(false);
+  const [palette, setPalette] = useState(false);
   const [copied, setCopied] = useState(false);
   const [focus, setFocus] = useState<{ id: string; seq: number }>();
   const compiled = useMemo(() => compileBlueprint(blueprint), [blueprint]);
@@ -53,6 +57,7 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if (e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((open) => !open); return; }
       const target = e.target as HTMLElement | null;
       if (target && (target.closest("input, textarea, select, [contenteditable=true], .cm-editor") !== null)) return;
       const key = e.key.toLowerCase();
@@ -78,6 +83,22 @@ export function App() {
     if (view === "app" || view === "json" || view === "chat" || view === "explain") setView("split");
     setFocus({ id, seq: (focus?.seq ?? 0) + 1 });
   };
+
+  const commands: Command[] = [
+    ...VIEWS.filter((v) => !v.mobileOnly).map((v): Command => ({ id: `view-${v.id}`, title: v.label, group: "Go to", run: () => setView(v.id) })),
+    { id: "act-undo", title: "Undo", group: "Action", hint: "Ctrl+Z", run: undo },
+    { id: "act-redo", title: "Redo", group: "Action", hint: "Ctrl+Shift+Z", run: redo },
+    { id: "act-open", title: "Open the finished app", group: "Action", keywords: "player launch", run: openApp },
+    { id: "act-copy", title: "Copy app link", group: "Action", keywords: "share url", run: copyLink },
+    { id: "act-new", title: "New project…", group: "Action", keywords: "create template", run: () => setProjectsOpen("new") },
+    { id: "act-projects", title: "Switch project…", group: "Action", keywords: "open my projects", run: () => setProjectsOpen("mine") },
+    { id: "act-import", title: "Import a realm…", group: "Action", keywords: "gno.land path", run: () => setImporting({}) },
+    { id: "act-theme", title: theme === "dark" ? "Switch to light mode" : "Switch to dark mode", group: "Action", keywords: "theme appearance", run: toggleTheme },
+    { id: "act-layout", title: "Reset panel sizes", group: "Action", keywords: "layout", run: () => resetLayout() },
+    { id: "act-welcome", title: "Show the welcome tour", group: "Action", keywords: "help intro", run: () => setWelcome(true) },
+    ...state.projects.filter((p) => p.blueprint.id !== state.activeId).map((p): Command => ({ id: `proj-${p.blueprint.id}`, title: p.blueprint.name, group: "Project", keywords: "switch open", run: () => open(p.blueprint.id) })),
+    ...sortedNodes(blueprint).map((n): Command => ({ id: `node-${n.id}`, title: n.name, group: "Node", hint: typeLabel(n.type), keywords: typeLabel(n.type), run: () => select(n.id) })),
+  ];
 
   const graph = <Canvas key={blueprint.id} blueprint={blueprint} onChange={setBlueprint} {...(focus ? { focus } : {})} {...(preview ? { ghost: preview } : {})} />;
   const app = (
@@ -125,6 +146,7 @@ export function App() {
             <button className="btn-quiet !px-2" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>↶</button>
             <button className="btn-quiet !px-2" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={redo}>↷</button>
           </div>
+          <button className="btn-quiet hidden md:inline-flex" onClick={() => setPalette(true)} aria-label="Open command palette" title="Command palette (Ctrl+K)">Search <span className="chip mono ml-1">Ctrl K</span></button>
           <button className="btn-quiet hidden lg:inline-flex" onClick={() => setImporting({})}>Import realm</button>
           <button className="btn-quiet hidden lg:inline-flex" disabled={!compiled.ok} onClick={copyLink}>{copied ? "Link copied" : "Copy app link"}</button>
           <button className="btn" disabled={!compiled.ok} title={compiled.ok ? "Open the finished app in its own tab" : "Fix the blueprint problems first"} onClick={openApp}>Open app</button>
@@ -132,6 +154,7 @@ export function App() {
             <button className="rail-btn" aria-label="More actions" aria-expanded={menu} onClick={() => setMenu(!menu)}><IconMore /></button>
             {menu && (
               <div role="menu" className="card absolute right-0 top-10 z-30 w-52 space-y-0.5 !p-1.5 shadow-xl" onClick={() => setMenu(false)}>
+                <button role="menuitem" className="tree-row md:hidden" onClick={() => setPalette(true)}>Search…</button>
                 <button role="menuitem" className="tree-row" onClick={() => setProjectsOpen("mine")}>Projects…</button>
                 <button role="menuitem" className="tree-row lg:hidden" onClick={() => setImporting({})}>Import realm</button>
                 <button role="menuitem" className="tree-row lg:hidden" disabled={!compiled.ok} onClick={copyLink}>Copy app link</button>
@@ -151,6 +174,7 @@ export function App() {
           {notice && <button className="muted underline" onClick={() => setNotice(undefined)}>Dismiss</button>}
         </div>
       )}
+      {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}
       {welcome && (
         <Welcome
           onClose={() => { markWelcomeSeen(); setWelcome(false); }}
