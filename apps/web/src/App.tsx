@@ -124,10 +124,10 @@ export function App() {
   // Desktop shows the chosen view plus the assistant on the right. On a phone each view fills the screen.
   const explanation = useMemo(() => (compiled.ok ? explainApp(compiled.app) : undefined), [compiled]);
   const centre = view === "chat" ? null : view === "explain" ? (explanation ? <ExplainView explanation={explanation} /> : <div className="card">Fix the blueprint problems first, then this page can explain the app.</div>) : view === "graph" ? graph : view === "app" ? <div className="h-full overflow-y-auto">{app}</div> : view === "json" ? <JsonEditor key={blueprint.id} blueprint={blueprint} onApply={setBlueprint} /> : (
-    <div ref={splitRef} className="flex h-full min-h-0 flex-col gap-3 lg:flex-row lg:gap-0" style={{ "--graph-pct": `${layout.split * 100}%` } as CSSProperties}>
-      <div className="min-h-[24rem] min-w-0 lg:min-h-0 lg:w-[var(--graph-pct)] lg:shrink-0">{graph}</div>
+    <div ref={splitRef} className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto lg:flex-row lg:gap-0 lg:overflow-visible" style={{ "--graph-pct": `${layout.split * 100}%` } as CSSProperties}>
+      <div className="h-[26rem] min-w-0 shrink-0 lg:h-auto lg:min-h-0 lg:w-[var(--graph-pct)]">{graph}</div>
       <Splitter label="graph and app" onDrag={(dx) => setSize("split", layout.split + dx / Math.max(1, splitRef.current?.clientWidth ?? 1))} onReset={() => resetLayout("split")} />
-      <div className="min-h-0 min-w-0 overflow-y-auto lg:flex-1 lg:pl-4">{app}</div>
+      <div className="min-w-0 shrink-0 pb-3 lg:min-h-0 lg:flex-1 lg:shrink lg:overflow-y-auto lg:pb-0 lg:pl-4">{app}</div>
     </div>
   );
 
@@ -136,12 +136,12 @@ export function App() {
       <header className="topbar flex h-12 shrink-0 items-center gap-3 px-3">
         <div className="flex items-center gap-2">
           <Logo />
-          <span className="font-semibold tracking-tight">PilotStudio</span>
+          <span className="hidden font-semibold tracking-tight sm:inline">PilotStudio</span>
         </div>
-        <span className="muted text-xs">/</span>
-        <button className="btn-quiet !py-1 max-w-[14rem] truncate" title="Projects" onClick={() => setProjectsOpen("mine")}>{blueprint.name} ▾</button>
-        <span className="chip mono hidden md:inline-flex"><span className="dot dot-ok" />{blueprint.network.chainId}</span>
-        <div className="ml-auto flex items-center gap-2">
+        <span className="muted hidden text-xs sm:inline">/</span>
+        <button className="btn-quiet !py-1 min-w-0 max-w-[14rem] truncate" title="Projects" onClick={() => setProjectsOpen("mine")}>{blueprint.name} ▾</button>
+        <span className="hidden md:contents"><span className="chip mono"><span className="dot dot-ok" />{blueprint.network.chainId}</span></span>
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
           <div className="flex items-center" role="group" aria-label="History">
             <button className="btn-quiet !px-2" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>↶</button>
             <button className="btn-quiet !px-2" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={redo}>↷</button>
