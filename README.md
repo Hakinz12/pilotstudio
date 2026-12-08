@@ -23,6 +23,7 @@
 |---|---|
 | **One shared model** | AI chat, the graph and the JSON editor all edit one *Application Blueprint*. Nothing is a copy, so they never disagree. |
 | **AI that proposes, never applies** | The assistant returns a validated patch. You review it as a diff on the graph and accept or reject it. A patch that would break the app is rejected before you see it. |
+| **Safe sending** | Every transaction shows a confirmation first: the realm, function, arguments and exact GNOT. A realm PilotStudio didn't publish gets a warning. Transactions are refused unless Adena is on the Onyx testnet. PilotStudio never holds keys. |
 | **Real realm, live data** | The preview reads from and writes to a Gno realm. Reads go through the node's `vm/qeval_json`; writes are real transactions signed by Adena. |
 | **Import any realm** | Paste a `gno.land/r/...` path. PilotStudio reads the realm's functions and builds pages, forms and actions for it. |
 | **Finished-app page** | `/player.html` runs the app on its own, from a link. The whole app is stored inside the link. |
@@ -68,8 +69,8 @@ The studio's template gallery expects the realms under the account in `apps/web/
 
 ## Tests
 
-- **Unit tests** (Vitest): 270 across the five packages, run with `pnpm test`.
-- **Browser tests** (Playwright): 13, run with `pnpm e2e`. They run the real app against a fake node, wallet and AI service, covering the ghost preview, apply and undo, the guided demo, share and embed, a Contribute call through the wallet, the Adena network check, and phone layout.
+- **Unit tests** (Vitest): 276 across the five packages, run with `pnpm test`.
+- **Browser tests** (Playwright): 16, run with `pnpm e2e`. They run the real app against a fake node, wallet and AI service, covering the ghost preview, apply and undo, the guided demo, share and embed, a Contribute call through the wallet, the Adena network check, and phone layout.
 - **CI** runs type checks, unit tests, the build and the browser tests on every push (`.github/workflows/ci.yml`).
 
 The browser tests use fakes. They do not replace trying the live app with a real wallet.

@@ -36,6 +36,7 @@ test("the finished app lists live campaigns and sends a Contribute call with the
   const app = await openTavernMeetup(page, context);
   await app.getByLabel(/Amount/).fill("1");
   await app.getByRole("button", { name: "Contribute", exact: true }).click();
+  await app.getByRole("button", { name: "Continue to wallet" }).click();
   await expect(app.getByText("Contribute succeeded.")).toBeVisible();
   await expect(app.getByText("ABC123DEF456…")).toBeVisible();
   const sent = JSON.stringify(await app.evaluate(() => (window as unknown as { __wallet: { calls: unknown[] } }).__wallet.calls));
@@ -62,5 +63,45 @@ test("an unfunded account gets a plain explanation instead of a raw chain error"
   });
   await app.getByLabel(/Amount/).fill("1");
   await app.getByRole("button", { name: "Contribute", exact: true }).click();
+  await app.getByRole("button", { name: "Continue to wallet" }).click();
   await expect(app.getByText(/no GNOT on the Onyx testnet/)).toBeVisible();
+});
+
+test("a transaction shows what it will do first, and Cancel sends nothing", async ({ page, context }) => {
+  const app = await openTavernMeetup(page, context);
+  await app.getByLabel(/Amount/).fill("1");
+  await app.getByRole("button", { name: "Contribute", exact: true }).click();
+  const dialog = app.getByRole("dialog", { name: "Confirm transaction" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText("Contribute")).toBeVisible();
+  await expect(dialog.getByText("1 GNOT")).toBeVisible();
+  await expect(dialog.getByText("onyx-1")).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(app.getByText("Cancelled. Nothing was sent.")).toBeVisible();
+  const calls = await app.evaluate(() => (window as unknown as { __wallet: { calls: unknown[] } }).__wallet.calls.length);
+  expect(calls).toBe(0);
+});
+
+test("the project's own realm shows no unfamiliar-realm warning", async ({ page, context }) => {
+  const app = await openTavernMeetup(page, context);
+  await app.evaluate(() => localStorage.removeItem("pilotstudio.trustedRealms.v1"));
+  // The demo realm is the project's own, so no warning is shown for it.
+  await app.getByLabel(/Amount/).fill("1");
+  await app.getByRole("button", { name: "Contribute", exact: true }).click();
+  await expect(app.getByRole("dialog", { name: "Confirm transaction" }).getByRole("alert")).toHaveCount(0);
+});
+
+test("a transaction is refused when the wallet is not on Onyx", async ({ page, context }) => {
+  const app = await openTavernMeetup(page, context);
+  await app.evaluate(() => {
+    const w = window as unknown as { __wallet: { network: string }; adena: { SwitchNetwork: () => Promise<unknown> } };
+    w.adena.SwitchNetwork = async () => ({ status: "success" }); // switching appears to work but does not
+    w.__wallet.network = "gnoland1";
+  });
+  await app.getByLabel(/Amount/).fill("1");
+  await app.getByRole("button", { name: "Contribute", exact: true }).click();
+  await app.getByRole("button", { name: "Continue to wallet" }).click();
+  await expect(app.getByText(/Adena is on gnoland1|Refusing to send/)).toBeVisible();
+  const calls = await app.evaluate(() => (window as unknown as { __wallet: { calls: unknown[] } }).__wallet.calls.length);
+  expect(calls).toBe(0);
 });

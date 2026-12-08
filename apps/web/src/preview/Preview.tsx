@@ -18,6 +18,8 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { runQuery, type QueryOutcome } from "../chain";
 import { CALL_GAS_FEE_UGNOT, CALL_GAS_WANTED } from "../config";
+import { summarizeCall, type CallSummary } from "../safety";
+import { ConfirmSend } from "../shell/ConfirmSend";
 import type { WalletState } from "../wallet";
 
 type Results = Record<string, QueryOutcome>;
@@ -34,6 +36,8 @@ export function Preview({ app, wallet }: { app: RuntimeApp; wallet: WalletState 
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string; hash?: string }>();
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
+  // A transaction waits here until the person confirms it; the promise resolves true (send) or false (cancel).
+  const [confirming, setConfirming] = useState<{ summary: CallSummary; resolve(ok: boolean): void }>();
 
   // When the blueprint is edited, stay on the current page; go home only if that page no longer exists.
   useEffect(() => {
@@ -100,6 +104,12 @@ export function Preview({ app, wallet }: { app: RuntimeApp; wallet: WalletState 
           gasFee: CALL_GAS_FEE_UGNOT,
           gasWanted: CALL_GAS_WANTED,
         });
+        const approved = await new Promise<boolean>((resolve) => setConfirming({ summary: summarizeCall(tx), resolve }));
+        setConfirming(undefined);
+        if (!approved) {
+          setNotice({ kind: "error", text: "Cancelled. Nothing was sent." });
+          return { ok: false };
+        }
         const hash = await wallet.send(tx);
         setNotice({ kind: "ok", text: `${action.name} succeeded.`, ...(hash ? { hash } : {}) });
         applyEffects(onSuccess);
@@ -138,6 +148,7 @@ export function Preview({ app, wallet }: { app: RuntimeApp; wallet: WalletState 
 
   return (
     <div className="mx-auto max-w-2xl space-y-4" style={lookStyle(app.look)}>
+      {confirming && <ConfirmSend summary={confirming.summary} onConfirm={() => confirming.resolve(true)} onCancel={() => confirming.resolve(false)} />}
       <header className="card flex flex-wrap items-center justify-between gap-3">
         <button className="flex items-center gap-2 text-left" onClick={() => go(app.homeRoute)}>
           {app.look.logo && <span aria-hidden="true" className="grid h-9 min-w-9 place-items-center rounded-lg px-1.5 text-lg" style={{ background: "var(--accent)", color: "var(--accent-ink)" }}>{app.look.logo}</span>}
