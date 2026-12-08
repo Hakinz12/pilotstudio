@@ -151,6 +151,26 @@ describe("the shipped realm templates all import into valid apps", () => {
       actions: ["CreateEvent", "RSVP", "CancelRSVP", "CloseEvent"],
       reads: ["EventCount", "ListJSON"],
     },
+    bounty: {
+      fns: [fn("Post", [["title", "string"], ["description", "string"], ["durationSecs", "int64"]], true, ["int"]), fn("Submit", [["id", "int"], ["text", "string"]], true), fn("Award", [["id", "int"], ["n", "int"]], true), fn("Refund", [["id", "int"]], true), fn("BountyCount", [], false, ["int"]), fn("BountyJSON", [["id", "int"]], false, ["string"]), fn("SubmissionsJSON", [["id", "int"]], false, ["string"]), fn("ListJSON", [], false, ["string"]), fn("Render", [["path", "string"]], false, ["string"])],
+      actions: ["Post", "Submit", "Award", "Refund"],
+      reads: ["BountyCount", "ListJSON"],
+    },
+    auction: {
+      fns: [fn("Create", [["title", "string"], ["description", "string"], ["startingBid", "int64"], ["durationSecs", "int64"]], true, ["int"]), fn("Bid", [["id", "int"]], true), fn("Settle", [["id", "int"]], true), fn("Cancel", [["id", "int"]], true), fn("AuctionCount", [], false, ["int"]), fn("AuctionJSON", [["id", "int"]], false, ["string"]), fn("ListJSON", [], false, ["string"]), fn("Render", [["path", "string"]], false, ["string"])],
+      actions: ["Create", "Bid", "Settle", "Cancel"],
+      reads: ["AuctionCount", "ListJSON"],
+    },
+    escrow: {
+      fns: [fn("CreateListing", [["title", "string"], ["description", "string"], ["price", "int64"], ["windowSecs", "int64"]], true, ["int"]), fn("Buy", [["id", "int"]], true), fn("Ship", [["id", "int"], ["note", "string"]], true), fn("Confirm", [["id", "int"]], true), fn("Dispute", [["id", "int"], ["reason", "string"]], true), fn("Refund", [["id", "int"]], true), fn("Reclaim", [["id", "int"]], true), fn("Claim", [["id", "int"]], true), fn("Cancel", [["id", "int"]], true), fn("ListingCount", [], false, ["int"]), fn("ListingJSON", [["id", "int"]], false, ["string"]), fn("ListJSON", [], false, ["string"]), fn("Render", [["path", "string"]], false, ["string"])],
+      actions: ["CreateListing", "Buy", "Ship", "Confirm", "Dispute", "Refund", "Reclaim", "Claim", "Cancel"],
+      reads: ["ListingCount", "ListJSON"],
+    },
+    dao: {
+      fns: [fn("Fund", [], true), fn("Propose", [["title", "string"], ["description", "string"], ["amount", "int64"], ["durationSecs", "int64"]], true, ["int"]), fn("Vote", [["id", "int"], ["yes", "bool"]], true), fn("Execute", [["id", "int"]], true), fn("TreasuryBalance", [], false, ["int64"]), fn("MemberCount", [], false, ["int"]), fn("ProposalCount", [], false, ["int"]), fn("MemberJSON", [["addr", "string"]], false, ["string"]), fn("StatsJSON", [], false, ["string"]), fn("ProposalJSON", [["id", "int"]], false, ["string"]), fn("ListJSON", [], false, ["string"]), fn("Render", [["path", "string"]], false, ["string"])],
+      actions: ["Fund", "Propose", "Vote", "Execute"],
+      reads: ["TreasuryBalance", "MemberCount", "ProposalCount", "StatsJSON", "ListJSON"],
+    },
   };
   for (const [name, t] of Object.entries(templates)) {
     it(`${name}`, () => {
@@ -161,6 +181,15 @@ describe("the shipped realm templates all import into valid apps", () => {
       expect(report.render).toBe(true);
     });
   }
+
+  it("payable actions of the new realms can carry GNOT", () => {
+    for (const [realm, action] of [["bounty", "Post"], ["auction", "Bid"], ["escrow", "Buy"], ["dao", "Fund"]] as const) {
+      const { blueprint } = build(templates[realm]!.fns);
+      const node = nodesOfType(blueprint, "realmAction").find((n) => (n.props as { functionName?: string }).functionName === action);
+      expect(node, `${realm}.${action}`).toBeDefined();
+      expect((node!.props as { sendFromField?: string }).sendFromField, `${realm}.${action}`).toBe("amount");
+    }
+  });
 
   it("the tip jar's Tip action can carry GNOT", () => {
     const { blueprint } = build(templates["tipjar"]!.fns);

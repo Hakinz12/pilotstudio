@@ -10,10 +10,14 @@ Realms that PilotStudio's templates and generators start from. Each one is a sma
 | `poll/` | A question with 2-6 options, one vote per account, creator can close it. Not sybil-resistant (anyone can make accounts), so for friendly votes only. | no |
 | `tipjar/` | Open a jar, collect GNOT tips with an optional name and message, owner withdraws. | yes |
 | `rsvp/` | Event sign-up with limited places; people can give their place back; organiser can close it. | no |
+| `bounty/` | Bounty board: lock a GNOT reward for a task, people submit work, the poster awards one submission or refunds after the deadline. | yes |
+| `auction/` | Timed auction: bids lock GNOT, the previous leader is refunded, a late bid extends the deadline, anyone settles after it ends. | yes |
+| `escrow/` | Escrow marketplace: the buyer's GNOT is held until the buyer confirms; timeouts let the buyer reclaim or the seller claim. No arbiter, so a dispute ends only by the buyer confirming or the seller refunding. | yes |
+| `dao/` | Treasury DAO: fund the treasury for voting weight, members propose grants, weighted voting with a half-weight quorum, passed proposals are paid out. Contributions cannot be withdrawn. | yes |
 
 These files target Gno `0.9` as declared in `gnomod.toml`, written against the `chain/mainnet` branch of `gnolang/gno` (the code Onyx follows).
 
-**Status of the tests.** `crowdfund` passes 7 tests under `gno test` (gno v1.8.0) with `gno fmt` and `gno lint` clean. `guestbook`, `poll`, `tipjar` and `rsvp` use the same patterns and helper code as `crowdfund`, and their business logic has been exercised in plain Go with stand-ins for the Gno libraries, but their `.gno` tests have **not** been run under the real `gno` tool yet. Run `./deploy.sh <name> <your g1 address> <key>` (below): it runs `gno test` first and stops if anything fails. `counter` has not been run either.
+**Status of the tests.** `crowdfund` passes 7 tests under `gno test` (gno v1.8.0) with `gno fmt` and `gno lint` clean. `guestbook`, `poll`, `tipjar`, `rsvp`, `bounty`, `auction`, `escrow` and `dao` use the same patterns and helper code as `crowdfund`, and their business logic has been exercised in plain Go with stand-ins for the Gno libraries, but their `.gno` tests have **not** been run under the real `gno` tool yet. Run `./deploy.sh <name> <your g1 address> <key>` (below): it runs `gno test` first and stops if anything fails. `counter` has not been run either.
 
 ## Quickest path: `deploy.sh`
 

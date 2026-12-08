@@ -41,4 +41,8 @@ export const TEMPLATES: Template[] = [
   realmTemplate("poll", "Poll", "Ask a question with 2-6 options. One vote per account; the creator can close it."),
   realmTemplate("tipjar", "Tip jar", "Open a jar, collect GNOT tips with a message, withdraw whenever you like."),
   realmTemplate("rsvp", "Event RSVP", "Create an event with limited places. People sign up and can give their place back."),
+  realmTemplate("bounty", "Bounty board", "Post a task and lock a GNOT reward. People submit work; you pick the winner or take the reward back."),
+  realmTemplate("auction", "Auction", "Sell something to the highest bidder. Outbid bidders are refunded, late bids extend the clock."),
+  realmTemplate("escrow", "Escrow marketplace", "Buyer's GNOT is held until delivery is confirmed. Timeouts protect both sides. No arbiter."),
+  realmTemplate("dao", "DAO treasury", "Fund a shared treasury, propose grants, vote by weight, and pay out what passes."),
 ];

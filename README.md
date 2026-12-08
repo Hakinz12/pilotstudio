@@ -27,7 +27,7 @@
 | **Import any realm** | Paste a `gno.land/r/...` path. PilotStudio reads the realm's functions and builds pages, forms and actions for it. |
 | **Finished-app page** | `/player.html` runs the app on its own, from a link. The whole app is stored inside the link. |
 | **Custom look** | Pick an accent colour, logo and tagline for the finished app. |
-| **Templates and projects** | Crowdfund, guestbook, poll, tip jar and RSVP templates; save, rename, duplicate, export and import projects. |
+| **Templates and projects** | Crowdfund, guestbook, poll, tip jar, RSVP, bounty board, auction, escrow and DAO treasury templates; save, rename, duplicate, export and import projects. |
 | **Explain view** | Plain-language description of what the app does, generated from the blueprint (no AI needed). |
 | **Quality of life** | Resizable panels, undo/redo, command palette, light and dark themes, works at phone width. |
 
@@ -49,7 +49,7 @@
 | `packages/runtime` | Turns a Blueprint into a running app model (pages, forms, actions) and evaluates conditions as data. |
 | `packages/assistant` | Provider-agnostic assistant (OpenAI-compatible APIs and Gemini). Server-side only; it holds the API key. |
 | `apps/web` | The studio, the finished-app page and the `/api/assistant` endpoint (Vite, React, Tailwind). |
-| `templates/realms` | Gno realms: `counter`, `crowdfund`, `guestbook`, `poll`, `tipjar`, `rsvp`, each with tests and a `deploy.sh`. |
+| `templates/realms` | Gno realms: `counter`, `crowdfund`, `guestbook`, `poll`, `tipjar`, `rsvp`, `bounty`, `auction`, `escrow`, `dao`, each with tests and a `deploy.sh`. |
 
 Design choices worth knowing about:
 
@@ -62,13 +62,13 @@ Design choices worth knowing about:
 
 `templates/realms/crowdfund` is an all-or-nothing crowdfunding realm in native GNOT: create a campaign, contribute, the owner withdraws if the goal is met after the deadline, contributors refund if it is missed. It passes 7 tests under `gno test`, and is clean under `gno fmt` and `gno lint`.
 
-The `guestbook`, `poll`, `tipjar` and `rsvp` realms use the same patterns and ship with tests. `deploy.sh` runs `gno test` before it deploys. See [`templates/realms/README.md`](templates/realms/README.md).
+The `guestbook`, `poll`, `tipjar` and `rsvp` realms, and the more complex `bounty`, `auction`, `escrow` (no arbiter) and `dao` realms, use the same patterns and ship with tests. Only `crowdfund`'s tests have been run under the real `gno` tool so far; the others were logic-checked in Go and are run by `deploy.sh` before each deploy. `deploy.sh` runs `gno test` before it deploys. See [`templates/realms/README.md`](templates/realms/README.md).
 
 The studio's template gallery expects the realms under the account in `apps/web/src/config.ts` (`TEMPLATE_REALM_OWNER`). Deploy them under that account, or change that value to your own address.
 
 ## Tests
 
-- **Unit tests** (Vitest): 265 across the five packages, run with `pnpm test`.
+- **Unit tests** (Vitest): 270 across the five packages, run with `pnpm test`.
 - **Browser tests** (Playwright): 13, run with `pnpm e2e`. They run the real app against a fake node, wallet and AI service, covering the ghost preview, apply and undo, the guided demo, share and embed, a Contribute call through the wallet, the Adena network check, and phone layout.
 - **CI** runs type checks, unit tests, the build and the browser tests on every push (`.github/workflows/ci.yml`).
 
