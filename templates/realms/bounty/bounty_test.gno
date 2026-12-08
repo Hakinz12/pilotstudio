@@ -29,14 +29,6 @@ func balance(addr address) int64 {
 	return banker.NewReadonlyBanker().GetCoin(addr, "ugnot")
 }
 
-// asPosterSending makes the poster the caller and attaches `reward` ugnot to the next call.
-// It takes no realm argument on purpose: a function whose first parameter is a realm is a crossing function.
-func asPosterSending(reward int64) {
-	testing.SetRealm(testing.NewUserRealm(poster))
-	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: reward}})
-	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: reward}})
-}
-
 func TestPostValidation(cur realm, t *testing.T) {
 	reset()
 	testing.SetRealm(testing.NewUserRealm(poster))
@@ -59,7 +51,9 @@ func TestPostValidation(cur realm, t *testing.T) {
 
 func TestPostAndRender(cur realm, t *testing.T) {
 	reset()
-	asPosterSending(2500000)
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 2500000}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 2500000}})
 	id := Post(cross(cur), "Design a logo", "A task.", 3600)
 	uassert.Equal(t, 1, id)
 	uassert.Equal(t, 1, BountyCount())
@@ -79,7 +73,9 @@ func TestPostAndRender(cur realm, t *testing.T) {
 
 func TestSubmitRules(cur realm, t *testing.T) {
 	reset()
-	asPosterSending(1000)
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 1000}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 1000}})
 	id := Post(cross(cur), "Task", "A task.", 3600)
 
 	testing.SetRealm(testing.NewUserRealm(poster))
@@ -100,7 +96,9 @@ func TestSubmitRules(cur realm, t *testing.T) {
 
 func TestAwardPaysTheWinnerOnce(cur realm, t *testing.T) {
 	reset()
-	asPosterSending(1000)
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 1000}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 1000}})
 	id := Post(cross(cur), "Task", "A task.", 3600)
 
 	testing.SetRealm(testing.NewUserRealm(alice))
@@ -130,7 +128,9 @@ func TestAwardPaysTheWinnerOnce(cur realm, t *testing.T) {
 
 func TestRefundWhenNobodySubmits(cur realm, t *testing.T) {
 	reset()
-	asPosterSending(500)
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 500}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 500}})
 	id := Post(cross(cur), "Nobody wants it", "A task.", 120)
 
 	testing.SetRealm(testing.NewUserRealm(poster))
@@ -154,7 +154,9 @@ func TestRefundWhenNobodySubmits(cur realm, t *testing.T) {
 
 func TestExpiredBountyWithSubmissionsMustBeAwarded(cur realm, t *testing.T) {
 	reset()
-	asPosterSending(300)
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 300}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 300}})
 	id := Post(cross(cur), "Task", "A task.", 120)
 
 	testing.SetRealm(testing.NewUserRealm(alice))

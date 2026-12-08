@@ -31,36 +31,27 @@ func balance(addr address) int64 {
 	return banker.NewReadonlyBanker().GetCoin(addr, "ugnot")
 }
 
-// asSending makes `who` the caller and attaches `amount` ugnot to the next call.
-// It takes no realm argument on purpose: a function whose first parameter is a realm is a crossing function.
-func asSending(who address, amount int64) {
-	testing.SetRealm(testing.NewUserRealm(who))
-	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: amount}})
-	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: amount}})
-}
-
-func as(who address) {
-	testing.SetRealm(testing.NewUserRealm(who))
-	testing.SetOriginSend(chain.Coins{})
-}
-
-// fundAll gives alice 650, bob 300 and carol 100 of voting weight (treasury 1050).
-func fundAll(cur realm) {
-	asSending(alice, 600)
-	Fund(cross(cur))
-	asSending(bob, 300)
-	Fund(cross(cur))
-	asSending(carol, 100)
-	Fund(cross(cur))
-	asSending(alice, 50)
-	Fund(cross(cur))
-}
-
 func TestFundBuildsWeight(cur realm, t *testing.T) {
 	reset()
-	as(alice)
+	testing.SetRealm(testing.NewUserRealm(alice))
+	testing.SetOriginSend(chain.Coins{})
 	uassert.AbortsWithMessage(t, cur, errPayment, func() { Fund(cross(cur)) })
-	fundAll(cur)
+	testing.SetRealm(testing.NewUserRealm(alice))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 600}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 600}})
+	Fund(cross(cur))
+	testing.SetRealm(testing.NewUserRealm(bob))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 300}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 300}})
+	Fund(cross(cur))
+	testing.SetRealm(testing.NewUserRealm(carol))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 100}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 100}})
+	Fund(cross(cur))
+	testing.SetRealm(testing.NewUserRealm(alice))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 50}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 50}})
+	Fund(cross(cur))
 
 	uassert.Equal(t, int64(1050), TreasuryBalance())
 	uassert.Equal(t, 3, MemberCount())
@@ -71,11 +62,28 @@ func TestFundBuildsWeight(cur realm, t *testing.T) {
 
 func TestProposeRules(cur realm, t *testing.T) {
 	reset()
-	fundAll(cur)
+	testing.SetRealm(testing.NewUserRealm(alice))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 600}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 600}})
+	Fund(cross(cur))
+	testing.SetRealm(testing.NewUserRealm(bob))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 300}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 300}})
+	Fund(cross(cur))
+	testing.SetRealm(testing.NewUserRealm(carol))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 100}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 100}})
+	Fund(cross(cur))
+	testing.SetRealm(testing.NewUserRealm(alice))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 50}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 50}})
+	Fund(cross(cur))
 
-	as(stranger)
+	testing.SetRealm(testing.NewUserRealm(stranger))
+	testing.SetOriginSend(chain.Coins{})
 	uassert.AbortsWithMessage(t, cur, errNotMember, func() { Propose(cross(cur), "x", "", 10, 3600) })
-	as(carol)
+	testing.SetRealm(testing.NewUserRealm(carol))
+	testing.SetOriginSend(chain.Coins{})
 	uassert.AbortsWithMessage(t, cur, errTitle, func() { Propose(cross(cur), " ", "", 10, 3600) })
 	uassert.AbortsWithMessage(t, cur, errDescription, func() { Propose(cross(cur), "x", strings.Repeat("y", 501), 10, 3600) })
 	uassert.AbortsWithMessage(t, cur, errAmount, func() { Propose(cross(cur), "x", "", 0, 3600) })
@@ -86,32 +94,53 @@ func TestProposeRules(cur realm, t *testing.T) {
 
 func TestApprovedProposalIsPaid(cur realm, t *testing.T) {
 	reset()
-	fundAll(cur)
+	testing.SetRealm(testing.NewUserRealm(alice))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 600}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 600}})
+	Fund(cross(cur))
+	testing.SetRealm(testing.NewUserRealm(bob))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 300}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 300}})
+	Fund(cross(cur))
+	testing.SetRealm(testing.NewUserRealm(carol))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 100}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 100}})
+	Fund(cross(cur))
+	testing.SetRealm(testing.NewUserRealm(alice))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 50}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 50}})
+	Fund(cross(cur))
 
-	as(carol)
+	testing.SetRealm(testing.NewUserRealm(carol))
+	testing.SetOriginSend(chain.Coins{})
 	id := Propose(cross(cur), "Fund a [x](http://evil) meetup", "Pizza.", 400, 3600)
 	uassert.Equal(t, 1, id)
 	uassert.False(t, strings.Contains(Render("1"), "[x]("), "markdown links are escaped")
 	uassert.True(t, strings.Contains(Render(""), "Treasury"), "list shows the treasury")
 
-	as(stranger)
+	testing.SetRealm(testing.NewUserRealm(stranger))
+	testing.SetOriginSend(chain.Coins{})
 	uassert.AbortsWithMessage(t, cur, errNotMember, func() { Vote(cross(cur), id, true) })
 	uassert.AbortsWithMessage(t, cur, errStillVoting, func() { Execute(cross(cur), id) })
 
-	as(alice)
+	testing.SetRealm(testing.NewUserRealm(alice))
+	testing.SetOriginSend(chain.Coins{})
 	Vote(cross(cur), id, true)
 	uassert.AbortsWithMessage(t, cur, errAlreadyVote, func() { Vote(cross(cur), id, false) })
-	as(bob)
+	testing.SetRealm(testing.NewUserRealm(bob))
+	testing.SetOriginSend(chain.Coins{})
 	Vote(cross(cur), id, false)
 	uassert.True(t, strings.Contains(ProposalJSON(id), `"yes":650`), "yes weight")
 	uassert.True(t, strings.Contains(ProposalJSON(id), `"no":300`), "no weight")
 
 	testing.SkipHeights(750) // 750 blocks x 5s = 3750s, past the 3600s voting period
-	as(carol)
+	testing.SetRealm(testing.NewUserRealm(carol))
+	testing.SetOriginSend(chain.Coins{})
 	uassert.AbortsWithMessage(t, cur, errVotingOver, func() { Vote(cross(cur), id, true) })
 
 	before := balance(carol)
-	as(stranger) // anyone may execute
+	testing.SetRealm(testing.NewUserRealm(stranger)) // anyone may execute
+	testing.SetOriginSend(chain.Coins{})
 	Execute(cross(cur), id)
 	uassert.Equal(t, int64(400), balance(carol)-before)
 	uassert.Equal(t, int64(650), TreasuryBalance())
@@ -121,22 +150,41 @@ func TestApprovedProposalIsPaid(cur realm, t *testing.T) {
 
 func TestNoQuorumOrNoMajorityIsRejected(cur realm, t *testing.T) {
 	reset()
-	fundAll(cur)
+	testing.SetRealm(testing.NewUserRealm(alice))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 600}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 600}})
+	Fund(cross(cur))
+	testing.SetRealm(testing.NewUserRealm(bob))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 300}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 300}})
+	Fund(cross(cur))
+	testing.SetRealm(testing.NewUserRealm(carol))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 100}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 100}})
+	Fund(cross(cur))
+	testing.SetRealm(testing.NewUserRealm(alice))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 50}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 50}})
+	Fund(cross(cur))
 
 	// Only carol votes: 100 of 1050 is below half of the weight.
-	as(carol)
+	testing.SetRealm(testing.NewUserRealm(carol))
+	testing.SetOriginSend(chain.Coins{})
 	small := Propose(cross(cur), "Small", "", 100, 120)
 	Vote(cross(cur), small, true)
 	// Alice and bob take part, but the larger side votes no.
-	as(alice)
+	testing.SetRealm(testing.NewUserRealm(alice))
+	testing.SetOriginSend(chain.Coins{})
 	against := Propose(cross(cur), "Against", "", 100, 120)
 	Vote(cross(cur), against, false)
-	as(bob)
+	testing.SetRealm(testing.NewUserRealm(bob))
+	testing.SetOriginSend(chain.Coins{})
 	Vote(cross(cur), against, true)
 
 	testing.SkipHeights(30) // 150s, past the 120s voting period
 	before := balance(carol)
-	as(stranger)
+	testing.SetRealm(testing.NewUserRealm(stranger))
+	testing.SetOriginSend(chain.Coins{})
 	Execute(cross(cur), small)
 	Execute(cross(cur), against)
 

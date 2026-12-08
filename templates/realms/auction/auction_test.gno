@@ -30,14 +30,6 @@ func balance(addr address) int64 {
 	return banker.NewReadonlyBanker().GetCoin(addr, "ugnot")
 }
 
-// asBidder makes `who` the caller and attaches `amount` ugnot to the next call.
-// It takes no realm argument on purpose: a function whose first parameter is a realm is a crossing function.
-func asBidder(who address, amount int64) {
-	testing.SetRealm(testing.NewUserRealm(who))
-	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: amount}})
-	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: amount}})
-}
-
 func TestCreateValidation(cur realm, t *testing.T) {
 	reset()
 	testing.SetRealm(testing.NewUserRealm(seller))
@@ -81,27 +73,39 @@ func TestBiddingRulesAndRefunds(cur realm, t *testing.T) {
 	testing.SetOriginSend(chain.Coins{})
 	uassert.AbortsWithMessage(t, cur, errPayment, func() { Bid(cross(cur), id) })
 
-	asBidder(seller, 5000)
+	testing.SetRealm(testing.NewUserRealm(seller))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 5000}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 5000}})
 	uassert.AbortsWithMessage(t, cur, errSeller, func() { Bid(cross(cur), id) })
 
-	asBidder(alice, 999)
+	testing.SetRealm(testing.NewUserRealm(alice))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 999}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 999}})
 	uassert.AbortsWithMessage(t, cur, errTooLow, func() { Bid(cross(cur), id) })
 
-	asBidder(alice, 1000)
+	testing.SetRealm(testing.NewUserRealm(alice))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 1000}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 1000}})
 	Bid(cross(cur), id)
 	uassert.True(t, strings.Contains(AuctionJSON(id), `"minNextBid":1050`), "5% step")
 
-	asBidder(bob, 1049)
+	testing.SetRealm(testing.NewUserRealm(bob))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 1049}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 1049}})
 	uassert.AbortsWithMessage(t, cur, errTooLow, func() { Bid(cross(cur), id) })
 
 	// A higher bid refunds the previous leader in full.
 	aliceBefore := balance(alice)
-	asBidder(bob, 1050)
+	testing.SetRealm(testing.NewUserRealm(bob))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 1050}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 1050}})
 	Bid(cross(cur), id)
 	uassert.Equal(t, int64(1000), balance(alice)-aliceBefore)
 
 	bobBefore := balance(bob)
-	asBidder(alice, 2000)
+	testing.SetRealm(testing.NewUserRealm(alice))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 2000}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 2000}})
 	Bid(cross(cur), id)
 	uassert.Equal(t, int64(1050), balance(bob)-bobBefore)
 
@@ -116,7 +120,9 @@ func TestLateBidExtendsTheDeadline(cur realm, t *testing.T) {
 	original := auctions[0].deadline
 
 	testing.SkipHeights(20) // 100s later: 20s left, inside the 120s window
-	asBidder(alice, 1000)
+	testing.SetRealm(testing.NewUserRealm(alice))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 1000}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 1000}})
 	Bid(cross(cur), id)
 
 	uassert.True(t, auctions[0].deadline > original, "deadline moved out")
@@ -128,7 +134,9 @@ func TestSettleSold(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewUserRealm(seller))
 	id := Create(cross(cur), "Vase", "", 1000, 120)
 
-	asBidder(alice, 3000)
+	testing.SetRealm(testing.NewUserRealm(alice))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 3000}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 3000}})
 	Bid(cross(cur), id)
 
 	testing.SetRealm(testing.NewUserRealm(stranger))
@@ -139,7 +147,9 @@ func TestSettleSold(cur realm, t *testing.T) {
 	testing.SkipHeights(60) // 300s, well past the 120s deadline and any extension
 	uassert.True(t, strings.Contains(Render("1"), "**Status:** ended"), "ended, waiting to be settled")
 
-	asBidder(bob, 9999)
+	testing.SetRealm(testing.NewUserRealm(bob))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 9999}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 9999}})
 	uassert.AbortsWithMessage(t, cur, errEnded, func() { Bid(cross(cur), id) })
 
 	// Anyone can settle; the seller receives the winning bid, once.
@@ -165,7 +175,9 @@ func TestUnsoldAndCancel(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewUserRealm(seller))
 	Cancel(cross(cur), cancelled)
 	uassert.True(t, strings.Contains(AuctionJSON(cancelled), `"status":"cancelled"`), "cancelled")
-	asBidder(alice, 50)
+	testing.SetRealm(testing.NewUserRealm(alice))
+	testing.IssueCoins(chain.PackageAddress(testPkgPath), chain.Coins{{Denom: "ugnot", Amount: 50}})
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 50}})
 	uassert.AbortsWithMessage(t, cur, errEnded, func() { Bid(cross(cur), cancelled) })
 
 	testing.SkipHeights(60)
