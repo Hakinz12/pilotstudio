@@ -109,11 +109,15 @@ export function Preview({ app, wallet }: { app: RuntimeApp; wallet: WalletState 
         const raw = error instanceof Error && error.message ? error.message : `${action.name} failed.`;
         // An account that has never been funded on this chain reports these two errors.
         const unfunded = /InvalidPubKey|insufficient (funds|coins)/i.test(raw);
+        // Coins were attached to a call that does not accept payment.
+        const unobserved = /UnobservedSend/i.test(raw);
         setNotice({
           kind: "error",
           text: unfunded
             ? `${raw} This usually means the connected Adena account has no GNOT on the Onyx testnet. Fund it from the testnet faucet, make sure Adena is switched to Onyx (onyx-1), then try again.`
-            : raw,
+            : unobserved
+              ? `${raw} GNOT was attached to a function that does not take payment. Leave the "Send GNOT" amount empty for this action and try again. Only functions that collect payment (for example Buy, Bid, Fund or Post) need an amount.`
+              : raw,
         });
         applyEffects(onError);
         return { ok: false };

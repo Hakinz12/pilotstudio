@@ -158,7 +158,7 @@ export function blueprintFromRealm(options: RealmImportOptions): { blueprint: Bl
         submitLabel: title,
         fields: [
           ...fn.params.map((p) => ({ name: p.name, label: sentence(p.name), kind: fieldKind(p.type), required: p.type !== "bool" })),
-          ...(withSend ? [{ name: "amount", label: "Send GNOT with this call (optional)", kind: "gnot", required: false }] : []),
+          ...(withSend ? [{ name: "amount", label: "Send GNOT with this call (leave empty unless this action takes payment)", kind: "gnot", required: false }] : []),
         ],
       },
       960,
