@@ -1,45 +1,120 @@
 # PilotStudio
 
-An AI-assisted development environment for Gno.land apps. Three ways to build (natural language, an editable visual architecture, and a code editor) all operate on one shared **Application Blueprint**.
+**Build Gno.land apps by talking to them.** Describe what you want to an AI, shape it on a visual graph, or edit it as JSON. All three change the same app, and a live preview talks to a real realm on the Gno.land **Onyx testnet**.
 
-> Work in progress for the Gnome Tavern hackathon. Testnet only (Onyx). Not affiliated with or endorsed by Gno.land / Gnolang.
+**Live:** https://pilotstudio.vercel.app  ·  **Repo:** https://github.com/Hakinz12/pilotstudio  ·  Built for the Gnome Tavern hackathon.
 
-## Layout
+> Testnet only (Onyx). Not affiliated with or endorsed by Gno.land / Gnolang.
+
+![PilotStudio](docs/banner.png)
+
+## Try it in two minutes
+
+1. Open the live link. The studio starts on a working crowdfunding app.
+2. In the AI chat, click **▶ Play the guided demo**. It walks through three changes. Each one shows up **ghosted on the graph** first (green = new, amber = changed, red = removed). Click **Apply** to accept or **Reject** to drop it. The demo is scripted and makes no AI call.
+3. Type your own request (for example "add a page that shows only funded campaigns"). The real AI proposes a patch. You see it ghosted before anything changes.
+4. Press **Ctrl+K** to jump anywhere. Press **Ctrl+Z** to undo.
+5. Click **Share** for a link to the finished app and an `<iframe>` snippet to embed it.
+6. To send a real transaction you need the [Adena wallet](https://www.adena.app/) on Onyx with a little testnet GNOT from https://faucet.gno.land.
+
+## What it does
+
+| | |
+|---|---|
+| **One shared model** | AI chat, the graph and the JSON editor all edit one *Application Blueprint*. Nothing is a copy, so they never disagree. |
+| **AI that proposes, never applies** | The assistant returns a validated patch. You review it as a diff on the graph and accept or reject it. A patch that would break the app is rejected before you see it. |
+| **Real realm, live data** | The preview reads from and writes to a Gno realm. Reads go through the node's `vm/qeval_json`; writes are real transactions signed by Adena. |
+| **Import any realm** | Paste a `gno.land/r/...` path. PilotStudio reads the realm's functions and builds pages, forms and actions for it. |
+| **Finished-app page** | `/player.html` runs the app on its own, from a link. The whole app is stored inside the link. |
+| **Custom look** | Pick an accent colour, logo and tagline for the finished app. |
+| **Templates and projects** | Crowdfund, guestbook, poll, tip jar and RSVP templates; save, rename, duplicate, export and import projects. |
+| **Explain view** | Plain-language description of what the app does, generated from the blueprint (no AI needed). |
+| **Quality of life** | Resizable panels, undo/redo, command palette, light and dark themes, works at phone width. |
+
+## How it fits together
+
+```
+ AI chat ─┐
+ Graph  ──┼──►  Application Blueprint (validated JSON)  ──►  Runtime  ──►  Live preview / finished app
+ JSON   ──┘             ▲   patches are atomic                              │
+                        │                                                   ▼
+                 Assistant (server)                         gno-client ──► Onyx node (reads)
+                 proposes patches only                      Adena wallet ─► Onyx node (transactions)
+```
 
 | Path | What it is |
 |---|---|
-| `packages/blueprint` | The Blueprint engine: schema, connection rules, operations, validation, diff, patch, hashing, save/load. Pure TypeScript, no UI. |
-| `packages/gno-client` | Talks to a Gno node: reads (`vm/qeval_json`, `vm/qrender`), injection-safe argument encoding, exact GNOT amounts, wallet transaction messages. |
-| `packages/runtime` | Turns a Blueprint into a running-app model (pages, forms, actions), binds parameters, evaluates conditions as data. Drives the live preview. |
-| `packages/assistant` | The Gemini-backed assistant: proposes Blueprint changes as validated patches, never applies them itself. Server-side only (holds the API key). |
-| `templates/realms` | Gno realm templates (`counter`, `crowdfund`). The crowdfund realm has not been verified with `gno test` yet; see its README. |
+| `packages/blueprint` | The Blueprint engine: schema, connection rules, operations, validation, diff, patch, hashing, import from a realm. Pure TypeScript, no UI. |
+| `packages/gno-client` | Node reads, injection-safe argument encoding, exact GNOT amounts, wallet transaction messages. |
+| `packages/runtime` | Turns a Blueprint into a running app model (pages, forms, actions) and evaluates conditions as data. |
+| `packages/assistant` | Provider-agnostic assistant (OpenAI-compatible APIs and Gemini). Server-side only; it holds the API key. |
+| `apps/web` | The studio, the finished-app page and the `/api/assistant` endpoint (Vite, React, Tailwind). |
+| `templates/realms` | Gno realms: `counter`, `crowdfund`, `guestbook`, `poll`, `tipjar`, `rsvp`, each with tests and a `deploy.sh`. |
 
-## Develop
+Design choices worth knowing about:
+
+- **Conditions are data, not code.** A rule like "show Withdraw only to the owner" is `{left, op, right}`, so the preview never runs generated code.
+- **Patches are atomic.** If any operation in a patch fails, or the result has a validation error, nothing is applied.
+- **Amounts are exact.** GNOT amounts are handled as integers of `ugnot`, never floats.
+- **The API key never reaches the browser.** The AI endpoint is a server function.
+
+## The Gno realms
+
+`templates/realms/crowdfund` is an all-or-nothing crowdfunding realm in native GNOT: create a campaign, contribute, the owner withdraws if the goal is met after the deadline, contributors refund if it is missed. It passes 7 tests under `gno test`, and is clean under `gno fmt` and `gno lint`.
+
+The `guestbook`, `poll`, `tipjar` and `rsvp` realms use the same patterns and ship with tests. `deploy.sh` runs `gno test` before it deploys. See [`templates/realms/README.md`](templates/realms/README.md).
+
+The studio's template gallery expects the realms under the account in `apps/web/src/config.ts` (`TEMPLATE_REALM_OWNER`). Deploy them under that account, or change that value to your own address.
+
+## Tests
+
+- **Unit tests** (Vitest): 265 across the five packages, run with `pnpm test`.
+- **Browser tests** (Playwright): 13, run with `pnpm e2e`. They run the real app against a fake node, wallet and AI service, covering the ghost preview, apply and undo, the guided demo, share and embed, a Contribute call through the wallet, the Adena network check, and phone layout.
+- **CI** runs type checks, unit tests, the build and the browser tests on every push (`.github/workflows/ci.yml`).
+
+The browser tests use fakes. They do not replace trying the live app with a real wallet.
+
+## Run it yourself
+
+Needs Node 22 and pnpm 10.
 
 ```
+git clone https://github.com/Hakinz12/pilotstudio.git
+cd pilotstudio
 pnpm install
-pnpm test        # Vitest across packages
-pnpm typecheck
+cp apps/web/env.example apps/web/.env.local   # then add your AI key (optional)
+pnpm --filter @pilotstudio/web dev
 ```
 
-Requires Node 22 and pnpm 10.
+The studio works without an AI key; only the AI chat needs one (the guided demo does not). Set these in `apps/web/.env.local`, or in Vercel's settings:
 
-## Blueprint engine in 30 seconds
-
-```ts
-import { createBlueprint, applyBlueprintPatch, validateBlueprint, serializeBlueprint } from "@pilotstudio/blueprint";
-
-const bp = createBlueprint({ name: "My app" });
-const result = applyBlueprintPatch(bp, {
-  ops: [
-    { op: "createNode", ref: "$home", type: "page", props: { route: "/", title: "Home" } },
-    { op: "updateNode", id: "<application node id>", props: { homePageId: "$home" } },
-  ],
-});
-if (result.ok) console.log(validateBlueprint(result.blueprint), serializeBlueprint(result.blueprint));
+```
+LLM_API_KEY=...
+LLM_BASE_URL=https://api.groq.com/openai/v1     # any OpenAI-compatible API
+LLM_MODEL=llama-3.3-70b-versatile
+# or, for Gemini: GEMINI_API_KEY=... and GEMINI_MODEL=...
 ```
 
-- Every operation is pure and returns a new blueprint.
-- A patch is atomic and is rejected if it introduces a validation error.
-- Moving a node on the canvas never changes the semantic hash.
-- Conditions are structured (`left`, `op`, `right`), never code.
+Deploying: import the repo in Vercel, set the root directory to `apps/web`, add the variables above. `apps/web/vercel.json` does the rest.
+
+## How this was built (AI disclosure)
+
+PilotStudio was built by one developer working with an AI coding assistant (Claude, by Anthropic). The assistant wrote most of the code and tests under the developer's direction. The developer chose the product, reviewed and ran everything, deployed it, and tested it on real systems. Where something could only be checked on a real machine (the Gno toolchain, the wallet, the deployment), the developer ran it.
+
+PilotStudio also uses AI at runtime: the assistant in the chat calls a language model you configure. It can only propose changes to a blueprint. It cannot write new Gno realm code, it does not hold keys, and it never sends transactions.
+
+## Honest limits
+
+- **Testnet only.** Nothing here is audited or meant for real funds.
+- **AI scope.** The assistant edits the app (pages, forms, actions, queries, look). It cannot write or deploy a new realm. To use a new realm, deploy it separately and import it.
+- **Realm import** skips read functions that need arguments, and supports string, int, int64, bool and address parameters.
+- **No in-browser deploy.** Realms are deployed with `deploy.sh` and `gnokey`.
+- **Projects are saved in your browser.** Use Export to move them to another device.
+- **Embedding.** An embedded app can show live data. Whether a wallet extension works inside an iframe depends on the extension.
+- **Template realms** in the gallery must be deployed under the configured owner address before they work.
+
+<!-- Add before submitting: link to a confirmed Onyx transaction made from the live app. -->
+
+## Credits
+
+Built with [Gno.land](https://gno.land), React, Vite, Tailwind, React Flow, CodeMirror and Playwright. The `counter` template is the official `gno.land/r/demo/counter` example (Apache-2.0).
