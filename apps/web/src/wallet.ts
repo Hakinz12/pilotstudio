@@ -1,7 +1,6 @@
 import type { CallTx } from "@pilotstudio/gno-client";
 import { useCallback, useEffect, useState } from "react";
 import { ONYX_CHAIN_ID, ONYX_CHAIN_NAME, ONYX_RPC_PUBLIC } from "./config";
-import { isOnyx } from "./safety";
 
 /*
  * Adena wallet bridge. Adena injects `window.adena`. The calls below follow Adena's documented
@@ -99,11 +98,6 @@ export function useWallet(): WalletState {
     const wallet = adena();
     if (!wallet) throw new WalletError("Adena wallet was not found.");
     await ensureOnyx(wallet);
-    // Network lock: only the Onyx testnet is supported, so refuse anything else even if switching appeared to work.
-    if (wallet.GetNetwork) {
-      const chain = (await wallet.GetNetwork().catch(() => undefined))?.data?.["chainId"];
-      if (!isOnyx(chain)) throw new WalletError(`Refusing to send: Adena is on ${typeof chain === "string" ? chain : "an unknown network"}. PilotStudio only sends transactions on the Onyx testnet (${ONYX_CHAIN_ID}).`);
-    }
     const result = await wallet.DoContract(tx);
     if (result.status === "failure") throw new WalletError(result.message ?? "The transaction was rejected.");
     return result.data?.hash ?? "";

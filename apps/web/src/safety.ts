@@ -1,10 +1,10 @@
 import type { CallTx } from "@pilotstudio/gno-client";
-import { ONYX_CHAIN_ID, TEMPLATE_REALM_OWNER } from "./config";
+import { TEMPLATE_REALM_OWNER } from "./config";
 
 /*
  * Safety checks around sending transactions. PilotStudio never holds keys: Adena signs. These checks
- * make sure the person sees what is about to be signed, and that a shared or imported app can't quietly
- * point at an unfamiliar realm or the wrong chain.
+ * make sure the person sees what is about to be signed and that a shared or imported app can't quietly
+ * point at an unfamiliar realm.
  */
 
 const KNOWN_KEY = "pilotstudio.trustedRealms.v1";
@@ -32,9 +32,6 @@ export function rememberRealm(realmPath: string): void {
     // Storage can be unavailable; the warning just shows again next time.
   }
 }
-
-/** Only the Onyx testnet is supported. A transaction on any other chain is refused. */
-export const isOnyx = (chainId: unknown): boolean => chainId === ONYX_CHAIN_ID;
 
 export interface CallSummary {
   realmPath: string;

@@ -1,7 +1,7 @@
 import { buildCallTx } from "@pilotstudio/gno-client";
 import { beforeEach, describe, expect, it } from "vitest";
 import { TEMPLATE_REALM_OWNER } from "./config";
-import { isBuiltInRealm, isKnownRealm, isOnyx, rememberRealm, summarizeCall } from "./safety";
+import { isBuiltInRealm, isKnownRealm, rememberRealm, summarizeCall } from "./safety";
 
 const caller = "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5";
 const own = `gno.land/r/${TEMPLATE_REALM_OWNER}/escrow`;
@@ -35,13 +35,6 @@ describe("realm trust", () => {
     expect(isKnownRealm(other)).toBe(false);
     store.set("pilotstudio.trustedRealms.v1", '{"a":1}');
     expect(isKnownRealm(other)).toBe(false);
-  });
-});
-
-describe("network lock", () => {
-  it("accepts only onyx-1", () => {
-    expect(isOnyx("onyx-1")).toBe(true);
-    for (const v of ["gnoland1", "test12", "", undefined, null, 1]) expect(isOnyx(v)).toBe(false);
   });
 });
 

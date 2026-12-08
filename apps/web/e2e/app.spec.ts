@@ -90,18 +90,3 @@ test("the project's own realm shows no unfamiliar-realm warning", async ({ page,
   await app.getByRole("button", { name: "Contribute", exact: true }).click();
   await expect(app.getByRole("dialog", { name: "Confirm transaction" }).getByRole("alert")).toHaveCount(0);
 });
-
-test("a transaction is refused when the wallet is not on Onyx", async ({ page, context }) => {
-  const app = await openTavernMeetup(page, context);
-  await app.evaluate(() => {
-    const w = window as unknown as { __wallet: { network: string }; adena: { SwitchNetwork: () => Promise<unknown> } };
-    w.adena.SwitchNetwork = async () => ({ status: "success" }); // switching appears to work but does not
-    w.__wallet.network = "gnoland1";
-  });
-  await app.getByLabel(/Amount/).fill("1");
-  await app.getByRole("button", { name: "Contribute", exact: true }).click();
-  await app.getByRole("button", { name: "Continue to wallet" }).click();
-  await expect(app.getByText(/Adena is on gnoland1|Refusing to send/)).toBeVisible();
-  const calls = await app.evaluate(() => (window as unknown as { __wallet: { calls: unknown[] } }).__wallet.calls.length);
-  expect(calls).toBe(0);
-});
