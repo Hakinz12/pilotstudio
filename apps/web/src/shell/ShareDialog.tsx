@@ -62,7 +62,7 @@ export function ShareDialog({ name, url, onClose }: Props) {
               <a className="btn" href={url} target="_blank" rel="noopener noreferrer">Open app</a>
               <a className="btn-quiet" href={embedUrl(url)} target="_blank" rel="noopener noreferrer">Open embed view</a>
             </div>
-            <p className="muted text-xs">Embedded apps need the visitor's Adena wallet to be available inside the frame. If a site's own settings block that, link to the app instead.</p>
+            <p className="muted text-xs">Embedded apps need the visitor's Adena wallet to be available inside the frame. If a site's own settings block that, link to the app instead. Every transaction still asks for confirmation first.</p>
           </>
         )}
       </div>
