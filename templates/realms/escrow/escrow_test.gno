@@ -269,6 +269,6 @@ func TestCancelOnlyWhileListed(cur realm, t *testing.T) {
 
 func TestUnknownListing(cur realm, t *testing.T) {
 	reset()
-	uassert.AbortsWithMessage(t, cur, errUnknown, func() { ListingJSON(9) })
+	uassert.AbortsWithMessage(t, cur, errUnknown, func() { Cancel(cross(cur), 9) })
 	uassert.True(t, strings.Contains(Render(""), "No listings yet"), "empty list")
 }

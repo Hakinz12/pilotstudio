@@ -196,7 +196,7 @@ func TestNoQuorumOrNoMajorityIsRejected(cur realm, t *testing.T) {
 
 func TestUnknownProposal(cur realm, t *testing.T) {
 	reset()
-	uassert.AbortsWithMessage(t, cur, errUnknown, func() { ProposalJSON(9) })
+	uassert.AbortsWithMessage(t, cur, errUnknown, func() { Execute(cross(cur), 9) })
 	uassert.True(t, strings.Contains(Render("9"), "not found"), "unknown id renders a message")
 	uassert.True(t, strings.Contains(Render(""), "No proposals yet"), "empty list")
 }

@@ -187,6 +187,6 @@ func TestUnsoldAndCancel(cur realm, t *testing.T) {
 
 func TestUnknownAuction(cur realm, t *testing.T) {
 	reset()
-	uassert.AbortsWithMessage(t, cur, errUnknown, func() { AuctionJSON(9) })
+	uassert.AbortsWithMessage(t, cur, errUnknown, func() { Settle(cross(cur), 9) })
 	uassert.True(t, strings.Contains(Render(""), "No auctions yet"), "empty list")
 }

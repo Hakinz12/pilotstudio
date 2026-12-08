@@ -173,6 +173,6 @@ func TestExpiredBountyWithSubmissionsMustBeAwarded(cur realm, t *testing.T) {
 
 func TestUnknownBounty(cur realm, t *testing.T) {
 	reset()
-	uassert.AbortsWithMessage(t, cur, errUnknown, func() { BountyJSON(9) })
+	uassert.AbortsWithMessage(t, cur, errUnknown, func() { Submit(cross(cur), 9, "x") })
 	uassert.True(t, strings.Contains(Render(""), "No bounties yet"), "empty list")
 }
