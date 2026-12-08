@@ -1,7 +1,7 @@
 import { blueprintFromRealm, type Blueprint, type RealmImportReport } from "@pilotstudio/blueprint";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { gno } from "../chain";
-import { DEFAULT_REALM_PATH } from "../config";
+import { DEFAULT_REALM_PATH, payableFor } from "../config";
 import { normalizeRealmPath } from "./path";
 
 interface Props {
@@ -40,7 +40,7 @@ export function ImportDialog({ onClose, onImport, initialPath }: Props) {
     try {
       const functions = await gno().functions(realmPath);
       if (functions.length === 0) throw new Error("That realm has no exported functions.");
-      const { blueprint, report } = blueprintFromRealm({ realmPath, functions });
+      const { blueprint, report } = blueprintFromRealm({ realmPath, functions, ...(payableFor(realmPath) ? { payable: payableFor(realmPath)! } : {}) });
       setFound({ realmPath, blueprint, report, total: functions.length });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not read that realm.");

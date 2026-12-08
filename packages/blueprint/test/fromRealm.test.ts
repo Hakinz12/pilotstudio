@@ -182,6 +182,14 @@ describe("the shipped realm templates all import into valid apps", () => {
     });
   }
 
+  it("with a payable list, only those actions get a Send GNOT amount", () => {
+    const { blueprint } = blueprintFromRealm({ realmPath: "gno.land/r/g1x/escrow", functions: templates.escrow!.fns, payable: ["Buy"], ids: sequentialIds() });
+    const sends = nodesOfType(blueprint, "realmAction").filter((n) => (n.props as { sendFromField?: string }).sendFromField !== undefined);
+    expect(sends.map((n) => (n.props as { functionName: string }).functionName)).toEqual(["Buy"]);
+    const none = blueprintFromRealm({ realmPath: "gno.land/r/g1x/escrow", functions: templates.escrow!.fns, payable: [], ids: sequentialIds() }).blueprint;
+    expect(nodesOfType(none, "realmAction").some((n) => (n.props as { sendFromField?: string }).sendFromField !== undefined)).toBe(false);
+  });
+
   it("payable actions of the new realms can carry GNOT", () => {
     for (const [realm, action] of [["bounty", "Post"], ["auction", "Bid"], ["escrow", "Buy"], ["dao", "Fund"]] as const) {
       const { blueprint } = build(templates[realm]!.fns);

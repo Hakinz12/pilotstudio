@@ -29,6 +29,11 @@ export interface RealmImportOptions {
   functions: RealmFunctionInfo[];
   name?: string;
   ids?: IdGenerator;
+  /**
+   * Names of the functions that accept payment. When given, only those get a "Send GNOT" amount; when
+   * omitted (an unknown realm) every action gets an optional one, because payment can't be detected.
+   */
+  payable?: readonly string[];
 }
 
 const SUPPORTED = new Set(["string", "int", "int64", "bool", "address"]);
@@ -147,7 +152,7 @@ export function blueprintFromRealm(options: RealmImportOptions): { blueprint: Bl
 
     const py = y + i * 300;
     const title = humanize(fn.name);
-    const withSend = !fn.params.some((p) => p.name === "amount");
+    const withSend = !fn.params.some((p) => p.name === "amount") && (options.payable === undefined || options.payable.includes(fn.name));
     node(`$p${i}`, "page", title, { route, title }, 320, py);
     node(`$g${i}`, "walletGuard", `Connect to ${title.toLowerCase()}`.slice(0, 80), { message: `Connect your wallet to ${title.toLowerCase()}.`.slice(0, 200) }, 640, py);
     node(

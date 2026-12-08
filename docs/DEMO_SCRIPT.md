@@ -49,7 +49,7 @@ Wait for "Contribute succeeded" and show the transaction hash. If you have time,
 
 ### 2:45 to 3:00. Proof and honesty
 **On screen:** the GitHub repo and README, then the Actions tab with a green check.
-**Say:** "275 unit tests and 15 browser tests run on every push. I built this with an AI coding assistant, and the README says so. It's a testnet tool: the AI edits the app, it doesn't write new realms yet. Try it at pilotstudio.vercel.app."
+**Say:** "278 unit tests and 15 browser tests run on every push. I built this with an AI coding assistant, and the README says so. It's a testnet tool: the AI edits the app, it doesn't write new realms yet. Try it at pilotstudio.vercel.app."
 
 ## Shot list (checklist)
 

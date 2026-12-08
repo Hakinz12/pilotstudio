@@ -19,3 +19,22 @@ export const GUESTBOOK_REALM_PATH = templateRealmPath("guestbook");
 export const ONYX_CHAIN_ID = "onyx-1";
 export const ONYX_CHAIN_NAME = "Gno Onyx Testnet";
 export const ONYX_RPC_PUBLIC = "https://rpc.onyx.testnets.gno.land:443";
+
+/** Which functions of the project's own template realms take payment. Only these get a "Send GNOT" box. */
+export const TEMPLATE_PAYABLE: Readonly<Record<string, readonly string[]>> = {
+  crowdfund: ["Contribute"],
+  tipjar: ["Tip"],
+  bounty: ["Post"],
+  auction: ["Bid"],
+  escrow: ["Buy"],
+  dao: ["Fund"],
+  guestbook: [],
+  poll: [],
+  rsvp: [],
+};
+
+/** The payable functions of one of the project's own realms, or undefined for any other realm. */
+export function payableFor(realmPath: string): readonly string[] | undefined {
+  const prefix = `gno.land/r/${TEMPLATE_REALM_OWNER}/`;
+  return realmPath.startsWith(prefix) ? TEMPLATE_PAYABLE[realmPath.slice(prefix.length)] : undefined;
+}
