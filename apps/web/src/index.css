@@ -185,3 +185,13 @@ body {
 .seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
 .dock { position: absolute; left: 50%; bottom: 1rem; transform: translateX(-50%); width: min(34rem, calc(100% - 2rem)); z-index: 10; }
 .count-badge { background: var(--danger); color: #fff; border-radius: 999px; font-size: 0.68rem; padding: 0 0.4rem; min-width: 1.1rem; text-align: center; font-weight: 600; }
+
+/* ---------- Phones ---------- */
+.bottom-nav { padding-bottom: calc(0.25rem + env(safe-area-inset-bottom)); }
+@media (max-width: 1023px) {
+  /* 16px stops iOS from zooming the page when a field is focused. */
+  .input, .cm-editor .cm-content, textarea, select { font-size: 16px; }
+  .btn, .btn-quiet { min-height: 2.25rem; }
+  .panel-head, .tree-row { min-height: 2.5rem; }
+  body { overscroll-behavior-y: none; }
+}

@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Canvas } from "./canvas/Canvas";
 import { Chat, ChatDock } from "./chat/Chat";
 import { useChat } from "./chat/useChat";
+import { RealmTab } from "./realm/RealmTab";
+import { LookPopover } from "./canvas/LookPopover";
 import { ProblemsDrawer } from "./problems/ProblemsDrawer";
 import { RETRY_EVENT, useProblems, type Problem } from "./problems/store";
 import { useMediaQuery } from "./shell/useMediaQuery";
@@ -28,19 +30,21 @@ import { useTheme } from "./theme";
 import { useWallet } from "./wallet";
 import { playerUrl } from "./player/share";
 
-type View = "graph" | "app" | "json" | "explain" | "chat";
+type View = "graph" | "app" | "json" | "explain" | "chat" | "realm";
 const VIEWS: { id: View; label: string; icon: () => ReactNode; mobileOnly?: boolean }[] = [
   { id: "chat", label: "AI chat", icon: IconChat, mobileOnly: true },
   { id: "graph", label: "Graph", icon: IconGraph },
   { id: "app", label: "App", icon: IconApp, mobileOnly: true },
   { id: "json", label: "Code", icon: IconCode },
   { id: "explain", label: "Explain", icon: IconInfo },
+  { id: "realm", label: "Realm", icon: IconCode },
 ];
 /** The centre of the desktop layout. The graph is "Studio"; chat and app have their own panels. */
-const CENTRE: { id: "graph" | "json" | "explain"; label: string }[] = [
+const CENTRE: { id: "graph" | "json" | "explain" | "realm"; label: string }[] = [
   { id: "graph", label: "Studio" },
   { id: "json", label: "Code" },
   { id: "explain", label: "Explain" },
+  { id: "realm", label: "Realm" },
 ];
 
 export function App() {
@@ -61,6 +65,7 @@ export function App() {
   const [copied, setCopied] = useState(false);
   const [focus, setFocus] = useState<{ id: string; seq: number }>();
   const [drawer, setDrawer] = useState(false);
+  const [look, setLook] = useState(false);
   const [fixRequest, setFixRequest] = useState<{ problem: Problem; seq: number }>();
   const compiled = useMemo(() => compileBlueprint(blueprint), [blueprint]);
   const blueprintErrors = useMemo(() => validateBlueprint(blueprint).errors, [blueprint]);
@@ -133,12 +138,13 @@ export function App() {
     setFocus({ id, seq: (focus?.seq ?? 0) + 1 });
   };
   // The desktop centre only knows Studio, Code and Explain; phone-only views map to Studio.
-  const centreView: "graph" | "json" | "explain" = view === "json" || view === "explain" ? view : "graph";
+  const centreView: "graph" | "json" | "explain" | "realm" = view === "json" || view === "explain" || view === "realm" ? view : "graph";
 
   const commands: Command[] = [
     ...(desktop ? CENTRE.map((v): Command => ({ id: `view-${v.id}`, title: v.id === "graph" ? "Studio (graph)" : v.label, group: "Go to", run: () => setView(v.id) })) : VIEWS.map((v): Command => ({ id: `view-${v.id}`, title: v.label, group: "Go to", run: () => setView(v.id) }))),
     { id: "act-chat", title: layout.chatOpen ? "Hide the AI chat" : "Show the AI chat", group: "Action", keywords: "assistant collapse panel", run: () => setSize("chatOpen", !layout.chatOpen) },
     { id: "act-liveapp", title: layout.appOpen ? "Hide the live app" : "Show the live app", group: "Action", keywords: "preview collapse panel", run: () => setSize("appOpen", !layout.appOpen) },
+    { id: "act-look", title: "Change the app's colour, logo and tagline", group: "Action", keywords: "look brand palette theme accent", run: () => setLook(true) },
     { id: "act-problems", title: "Show problems", group: "Action", keywords: "errors log fix", run: () => setDrawer(true) },
     { id: "act-undo", title: "Undo", group: "Action", hint: "Ctrl+Z", run: undo },
     { id: "act-redo", title: "Redo", group: "Action", hint: "Ctrl+Shift+Z", run: redo },
@@ -176,12 +182,13 @@ export function App() {
   );
   const explanation = useMemo(() => (compiled.ok ? explainApp(compiled.app) : undefined), [compiled]);
   const explainPane = explanation ? <ExplainView explanation={explanation} /> : <div className="card">Fix the blueprint problems first, then this page can explain the app.</div>;
+  const realmPane = <RealmTab onImport={(path) => setImporting({ path })} />;
   const codePane = <JsonEditor key={blueprint.id} blueprint={blueprint} onApply={setBlueprint} />;
 
   const walletLabel = wallet.address ? `${wallet.address.slice(0, 7)}…${wallet.address.slice(-4)}` : undefined;
 
   return (
-    <div className="flex h-screen flex-col">
+    <div className="flex h-dvh flex-col">
       <header className="topbar flex h-12 shrink-0 items-center gap-3 px-3">
         <div className="flex items-center gap-2">
           <Logo />
@@ -198,6 +205,7 @@ export function App() {
           </div>
         )}
         <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <button className="btn-quiet hidden sm:!inline-flex" aria-expanded={look} onClick={() => setLook((v) => !v)} title="Colour, logo and tagline of the finished app">🎨 Look</button>
           <button className="btn-quiet !flex !items-center !gap-1.5" aria-label={`Problems, ${problems.length}`} aria-expanded={drawer} onClick={() => setDrawer((d) => !d)}>
             Problems {problems.length > 0 && <span className="count-badge">{problems.length}</span>}
           </button>
@@ -217,6 +225,7 @@ export function App() {
             {menu && (
               <div role="menu" className="card absolute right-0 top-10 z-40 w-52 space-y-0.5 !p-1.5 shadow-xl" onClick={() => setMenu(false)}>
                 <button role="menuitem" className="tree-row md:hidden" onClick={() => setPalette(true)}>Search…</button>
+                <button role="menuitem" className="tree-row sm:hidden" onClick={() => setLook(true)}>🎨 Look of the app</button>
                 <button role="menuitem" className="tree-row" onClick={() => setProjectsOpen("mine")}>Projects…</button>
                 <button role="menuitem" className="tree-row" disabled={!compiled.ok} onClick={openApp}>Open app</button>
                 <button role="menuitem" className="tree-row" onClick={() => setImporting({})}>Import realm</button>
@@ -238,6 +247,7 @@ export function App() {
           {notice && <button className="muted underline" onClick={() => setNotice(undefined)}>Dismiss</button>}
         </div>
       )}
+      {look && <LookPopover blueprint={blueprint} onChange={setBlueprint} onClose={() => setLook(false)} />}
       {share && <ShareDialog name={blueprint.name} url={share.url} onClose={() => setShare(undefined)} />}
       {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}
       {welcome && (
@@ -258,7 +268,7 @@ export function App() {
           onRename={rename}
           onDuplicate={duplicate}
           onDelete={remove}
-          onCreate={(next) => { create(next); setView((v) => (v === "json" || v === "chat" || v === "explain" ? "graph" : v)); }}
+          onCreate={(next) => { create(next); setView((v) => (v === "json" || v === "chat" || v === "explain" || v === "realm" ? "graph" : v)); }}
           onImportRealm={(path) => setImporting(path ? { path } : {})}
         />
       )}
@@ -269,7 +279,7 @@ export function App() {
           onImport={(next, text) => {
             create(next);
             setNotice(`${text}. It was added as a new project; your others are untouched.`);
-            setView((v) => (v === "json" || v === "chat" || v === "explain" ? "graph" : v));
+            setView((v) => (v === "json" || v === "chat" || v === "explain" || v === "realm" ? "graph" : v));
             if (desktop) setSize("appOpen", true);
             setTimeout(() => document.getElementById("live-preview")?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
           }}
@@ -299,7 +309,7 @@ export function App() {
             )}
 
             <main className="relative min-h-0 min-w-0 flex-1 p-3">
-              {centreView === "graph" ? graph : centreView === "json" ? codePane : <div className="h-full overflow-y-auto">{explainPane}</div>}
+              {centreView === "graph" ? graph : centreView === "json" ? codePane : centreView === "realm" ? realmPane : <div className="h-full overflow-y-auto">{explainPane}</div>}
               {!layout.chatOpen && centreView === "graph" && <ChatDock chat={chat} />}
             </main>
 
@@ -329,6 +339,8 @@ export function App() {
               <section aria-label="AI assistant" className="side card h-full !p-0"><Chat chat={chat} /></section>
             ) : view === "explain" ? (
               <div className="h-full overflow-y-auto">{explainPane}</div>
+            ) : view === "realm" ? (
+              realmPane
             ) : view === "json" ? (
               codePane
             ) : view === "app" ? (
@@ -341,7 +353,7 @@ export function App() {
         {drawer && <ProblemsDrawer problems={problems} onClose={() => setDrawer(false)} onFix={fix} onRetry={retry} />}
       </div>
 
-      <footer className="statusbar flex h-7 shrink-0 items-center gap-4 px-3">
+      <footer className="statusbar hidden h-7 shrink-0 items-center gap-4 px-3 lg:flex">
         <span className="flex items-center gap-1.5"><span className={`dot ${blueprintErrors.length === 0 ? "dot-ok" : "dot-bad"}`} />{blueprintErrors.length === 0 ? "Blueprint valid" : `${blueprintErrors.length} problem${blueprintErrors.length === 1 ? "" : "s"}`}</span>
         <span className="mono hidden truncate sm:inline">{blueprint.network.chainId}</span>
         <span className="ml-auto flex items-center gap-1.5">
@@ -351,7 +363,7 @@ export function App() {
       </footer>
 
       {!desktop && (
-        <nav aria-label="Views" className="topbar flex shrink-0 justify-around border-b-0 border-t py-1" style={{ borderTop: "1px solid var(--line)", borderBottom: 0 }}>
+        <nav aria-label="Views" className="topbar bottom-nav flex shrink-0 justify-around border-b-0 border-t py-1" style={{ borderTop: "1px solid var(--line)", borderBottom: 0 }}>
           {VIEWS.map((v) => (
             <button key={v.id} className="rail-btn !w-auto flex-col gap-0.5 px-3 !py-1 text-[0.65rem]" aria-pressed={view === v.id} onClick={() => setView(v.id)}>{v.icon()}{v.label}</button>
           ))}

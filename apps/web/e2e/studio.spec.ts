@@ -75,3 +75,15 @@ test("projects: create from a template, switch back, and the list survives a rel
   await page.getByTitle("Projects").click();
   await expect(page.getByText("Crowdfund").first()).toBeVisible();
 });
+
+test("the Look button changes the app's colour straight away", async ({ page }) => {
+  await page.goto("/");
+  await waitForStudio(page);
+  await page.getByRole("button", { name: /Look/ }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Look of the app" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Use #a78bfa" }).click();
+  await expect(dialog.getByRole("button", { name: "Use #a78bfa" })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});

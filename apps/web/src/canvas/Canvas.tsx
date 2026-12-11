@@ -292,6 +292,7 @@ function Inner({ blueprint: real, onChange, focus, ghost }: Props) {
           onEdgeClick={(_, edge) => setSelection({ kind: "edge", id: edge.id })}
           onPaneClick={() => setSelection(undefined)}
           fitView
+          fitViewOptions={{ padding: 0.1, minZoom: 0.5, maxZoom: 1 }}
           minZoom={0.2}
           deleteKeyCode={ghost ? null : ["Delete", "Backspace"]}
         >

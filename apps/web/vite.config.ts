@@ -13,7 +13,7 @@ function assistantDevServer(env: Record<string, string>): Plugin {
   return {
     name: "pilotstudio-assistant-dev",
     configureServer(server) {
-      server.middlewares.use("/api/assistant", async (req: IncomingMessage, res) => {
+      for (const route of ["assistant", "realm"] as const) server.middlewares.use(`/api/${route}`, async (req: IncomingMessage, res) => {
         const send = (status: number, body: unknown) => {
           res.statusCode = status;
           res.setHeader("content-type", "application/json");
@@ -32,12 +32,13 @@ function assistantDevServer(env: Record<string, string>): Plugin {
           return send(400, { ok: false, error: { code: "bad_request", message: "The request was not valid JSON." } });
         }
         const mod = (await server.ssrLoadModule("@pilotstudio/assistant")) as typeof import("@pilotstudio/assistant");
-        limiterState.limiter ??= mod.createRateLimiter({ max: 30, windowMs: 60_000 });
+        limiterState.limiter ??= mod.createRateLimiter({ max: 6, windowMs: 60_000 });
         // The provider is chosen from the server's environment. Provider error text goes to this terminal only.
         llm ??= mod.createAdapterFromEnv(env, {
           onError: (info) => console.error(`[assistant] ${info.provider} returned ${info.status || "a network error"}: ${info.detail}`),
         });
-        const result = await mod.handleAssistantRequest(
+        const handle = route === "realm" ? mod.handleRealmRequest : mod.handleAssistantRequest;
+        const result = await handle(
           body,
           { ...(llm ? { llm } : {}), limiter: limiterState.limiter as ReturnType<typeof mod.createRateLimiter> },
           req.socket.remoteAddress ?? "local",

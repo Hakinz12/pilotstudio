@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run --passWithNoTests",
     "typecheck": "tsc -p tsconfig.json",
-    "build:api": "esbuild server/assistant.ts --bundle --platform=node --format=esm --target=node22 --outfile=api/assistant.mjs --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\"",
+    "build:api": "esbuild server/assistant.ts server/realm.ts --outdir=api --out-extension:.js=.mjs --bundle --platform=node --format=esm --target=node22 --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\"",
     "e2e": "playwright test"
   },
   "dependencies": {

@@ -66,7 +66,7 @@ export function Chat({ chat }: { chat: ChatApi }) {
                 <button key={s} className="btn-quiet text-left" onClick={() => void chat.send(s)} disabled={busy}>{s}</button>
               ))}
             </div>
-            <p className="muted text-xs">I can change screens, forms, navigation and how they connect to the realm's existing functions. I can't write new on-chain code.</p>
+            <p className="muted text-xs">I can change screens, forms, navigation and how they connect to the realm's existing functions. For new on-chain code, use the Realm tab.</p>
           </div>
         )}
 
