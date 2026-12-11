@@ -16,32 +16,51 @@ test("the command palette jumps to a node and runs actions", async ({ page }) =>
   await waitForStudio(page);
   await page.keyboard.press("Control+k");
   await expect(page.getByRole("dialog", { name: "Command palette" })).toBeVisible();
-  await page.keyboard.type("withdr");
+  await page.keyboard.type("withdraw");
   await expect(page.getByRole("option")).toHaveCount(2);
   await page.keyboard.press("Enter");
   await expect(page.getByText("Delete node")).toBeVisible();
 
   await page.keyboard.press("Control+k");
-  await page.keyboard.type("light mode");
+  await page.keyboard.type("dark mode");
   await page.keyboard.press("Enter");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
-test("panels resize with the keyboard, reset on double click, and keep their size after a reload", async ({ page }) => {
+test("the chat and the live app collapse to strips, the choice survives a reload, and the dock keeps the composer", async ({ page }) => {
   await page.goto("/");
   await waitForStudio(page);
-  const tree = page.locator("aside[aria-label=Project]");
-  const handle = page.getByRole("separator", { name: /structure panel/i });
-  const start = (await tree.boundingBox())!.width;
+  await expect(page.getByRole("region", { name: "AI assistant" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Live app" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Collapse AI assistant" }).click();
+  await expect(page.getByRole("region", { name: "AI assistant" })).toHaveCount(0);
+  expect((await page.getByRole("button", { name: "Expand AI assistant" }).boundingBox())!.width).toBeLessThan(60);
+  await expect(page.getByLabel("Message")).toBeVisible(); // the dock composer
+
+  await page.getByRole("button", { name: "Collapse live app" }).click();
+  await expect(page.getByRole("region", { name: "Live app" })).toHaveCount(0);
+  await page.reload();
+  await waitForStudio(page);
+  await expect(page.getByRole("button", { name: "Expand AI assistant" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Expand live app" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Expand AI assistant" }).click();
+  await expect(page.getByRole("region", { name: "AI assistant" })).toBeVisible();
+});
+
+test("the assistant panel resizes with the keyboard and resets on double click", async ({ page }) => {
+  await page.goto("/");
+  await waitForStudio(page);
+  const panel = page.getByRole("region", { name: "AI assistant" });
+  const handle = page.getByRole("separator", { name: /AI assistant/i });
+  const start = (await panel.boundingBox())!.width;
   await handle.focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
-  expect((await tree.boundingBox())!.width).toBeGreaterThan(start + 20);
-  await page.reload();
-  await waitForStudio(page);
-  expect((await tree.boundingBox())!.width).toBeGreaterThan(start + 20);
-  await page.getByRole("separator", { name: /structure panel/i }).dblclick();
-  expect(Math.round((await tree.boundingBox())!.width)).toBe(Math.round(start));
+  expect((await panel.boundingBox())!.width).toBeGreaterThan(start + 20);
+  await handle.dblclick();
+  expect(Math.round((await panel.boundingBox())!.width)).toBe(Math.round(start));
 });
 
 test("projects: create from a template, switch back, and the list survives a reload", async ({ page }) => {
@@ -53,6 +72,6 @@ test("projects: create from a template, switch back, and the list survives a rel
   await page.getByRole("button", { name: /Blank/ }).first().click();
   await page.reload();
   await waitForStudio(page);
-  await page.getByRole("button", { name: "Projects", exact: true }).click();
+  await page.getByTitle("Projects").click();
   await expect(page.getByText("Crowdfund").first()).toBeVisible();
 });

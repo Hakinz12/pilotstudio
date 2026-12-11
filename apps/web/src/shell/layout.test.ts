@@ -2,13 +2,17 @@ import { expect, test } from "vitest";
 import { DEFAULT_LAYOUT, LIMITS, clamp, sanitize } from "./layout";
 
 test("saved sizes are clamped into range", () => {
-  expect(sanitize({ tree: 9999, chat: 1, split: 5 })).toEqual({ tree: LIMITS.tree[1], chat: LIMITS.chat[0], split: LIMITS.split[1] });
+  expect(sanitize({ chat: 1, app: 9999 })).toMatchObject({ chat: LIMITS.chat[0], app: LIMITS.app[1] });
 });
 
 test("garbage falls back to the defaults", () => {
   expect(sanitize(undefined)).toEqual(DEFAULT_LAYOUT);
   expect(sanitize("nope")).toEqual(DEFAULT_LAYOUT);
-  expect(sanitize({ tree: "wide", chat: NaN, split: Infinity })).toEqual(DEFAULT_LAYOUT);
+  expect(sanitize({ chat: NaN, app: Infinity, chatOpen: "yes", appOpen: 1 })).toEqual(DEFAULT_LAYOUT);
+});
+
+test("collapsed panels are remembered", () => {
+  expect(sanitize({ chatOpen: false, appOpen: false })).toMatchObject({ chatOpen: false, appOpen: false });
 });
 
 test("clamp keeps values inside the limits", () => {

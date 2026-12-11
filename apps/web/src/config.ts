@@ -31,6 +31,7 @@ export const TEMPLATE_PAYABLE: Readonly<Record<string, readonly string[]>> = {
   guestbook: [],
   poll: [],
   rsvp: [],
+  site: [],
 };
 
 /** The payable functions of one of the project's own realms, or undefined for any other realm. */

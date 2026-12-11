@@ -53,6 +53,12 @@ call auction Create "" "Mentoring session" "One hour of help with your first rea
 call dao Fund 2000000ugnot
 call dao Propose "" "Fund a community meetup" "Venue and snacks for a Gno builders meetup." 1000000 $week
 
+# Website: the home page and two more. (Only the account that deployed the site may do this.)
+call site SetSiteName "" "Gno Tavern"
+call site SetPage "" home "Welcome" $'A tiny website that lives on the Gno chain.\n\nEvery page here is written by the owner and read by anyone.'
+call site SetPage "" about "About" "This site was built with **PilotStudio** on the Onyx testnet."
+call site SetPage "" links "Links" $'- [gno.land](https://gno.land)\n- [Gno docs](https://docs.gno.land)'
+
 echo
 echo "Done. Check the pages, for example:"
 echo "  https://onyx.testnets.gno.land/r/$addr/escrow"

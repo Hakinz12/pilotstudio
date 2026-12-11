@@ -13,6 +13,7 @@ Realms that PilotStudio's templates and generators start from. Each one is a sma
 | `bounty/` | Bounty board: lock a GNOT reward for a task, people submit work, the poster awards one submission or refunds after the deadline. | yes |
 | `auction/` | Timed auction: bids lock GNOT, the previous leader is refunded, a late bid extends the deadline, anyone settles after it ends. | yes |
 | `escrow/` | Escrow marketplace: the buyer's GNOT is held until the buyer confirms; timeouts let the buyer reclaim or the seller claim. No arbiter, so a dispute ends only by the buyer confirming or the seller refunding. | yes |
+| `site/` | A website on chain: the owner writes Markdown pages (the page called `home` is the front page), anyone reads them at `gno.land/r/<owner>/site` and `site:<page>`. Only the owner can edit; `deploy.sh` makes the deployer the owner. | no |
 | `dao/` | Treasury DAO: fund the treasury for voting weight, members propose grants, weighted voting with a half-weight quorum, passed proposals are paid out. Contributions cannot be withdrawn. | yes |
 
 These files target Gno `0.9` as declared in `gnomod.toml`, written against the `chain/mainnet` branch of `gnolang/gno` (the code Onyx follows).

@@ -9,7 +9,7 @@
 - Fund your Adena address from https://faucet.gno.land (pick Onyx) and check Adena shows the Onyx network.
 - Create two or three real campaigns beforehand so the list has real data. Do **not** reuse the sample campaigns in the banner image.
 - Do one full practice run. Do the Contribute transaction once off-camera and note how long it takes to confirm.
-- Reset the studio before you start (menu, "Reset example") so the demo steps start clean.
+- Reset the studio before you start (menu, "Reset example") so the AI steps start clean.
 - Record with OBS, Windows Game Bar (Win+G), or Loom. Record the voice in a quiet room. Re-record single scenes rather than the whole video.
 
 ## Script
@@ -26,11 +26,10 @@ Times are targets. Read it in your own words; the lines are a guide, not a text 
 **Show:** the `Live on onyx-1` label and the realm path.
 
 ### 0:45 to 1:30. Talk to it
-**On screen:** AI chat. Click **▶ Play the guided demo**, then Apply on the first step.
+**On screen:** AI chat on the left. Type "Add an About page with a link in the menu".
 **Say:** "I ask for an About page with a menu link. The AI doesn't just change my app. It proposes a change, and I see it ghosted on the graph first. Green is new, amber changed, red removed. I can accept or reject."
 Click **Apply**. Show the About page appear in the app and the graph.
-**Say:** "That demo is scripted so it always works. Now the real AI."
-Type your own request, for example "Add a page that only shows funded campaigns". Show the ghost, apply it.
+Then ask once more, for example "Add a page that only shows funded campaigns". Show the ghost, apply it.
 **Say:** "If a change would break the app, it's rejected before I ever see it."
 
 ### 1:30 to 1:55. One app, three ways to edit
@@ -49,23 +48,22 @@ Wait for "Contribute succeeded" and show the transaction hash. If you have time,
 
 ### 2:45 to 3:00. Proof and honesty
 **On screen:** the GitHub repo and README, then the Actions tab with a green check.
-**Say:** "278 unit tests and 15 browser tests run on every push. I built this with an AI coding assistant, and the README says so. It's a testnet tool: the AI edits the app, it doesn't write new realms yet. Try it at pilotstudio.vercel.app."
+**Say:** "283 unit tests and 17 browser tests run on every push. I built this with an AI coding assistant, and the README says so. It's a testnet tool: the AI edits the app, it doesn't write new realms yet. Try it at pilotstudio.vercel.app."
 
 ## Shot list (checklist)
 
 1. Studio, graph and app side by side
 2. Live campaign list, opening one campaign
-3. Guided demo, first step ghosted, then applied
-4. Your own AI request, ghosted, then applied
-5. Code view edit, graph updates, undo
-6. Open app, connect Adena, Contribute, success message and hash
-7. Look editor, Share dialog, import a realm
-8. GitHub: README, green Actions check
+3. AI request, ghosted, then applied
+4. Code view edit, graph updates, undo
+5. Open app, connect Adena, Contribute, success message and hash
+6. Look editor, Share dialog, import a realm
+7. GitHub: README, green Actions check
 
 ## If something goes wrong
 
-- **No funds yet:** record everything except scene 6, and say in the video that the transaction step is shown in the README instead. Don't claim it.
-- **AI is slow or rate-limited:** lean on the guided demo, which doesn't call the AI. Say it's scripted.
+- **No funds yet:** record everything except scene 5, and say in the video that the transaction step is shown in the README instead. Don't claim it.
+- **AI is slow or rate-limited:** record the AI step in a take that worked earlier and cut to it. Don't pretend it was instant.
 - **Adena won't connect:** check it's unlocked and on Onyx, then reload the page and try again.
 
 ## After recording

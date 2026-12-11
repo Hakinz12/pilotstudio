@@ -11,11 +11,10 @@
 ## Try it in two minutes
 
 1. Open the live link. The studio starts on a working crowdfunding app.
-2. In the AI chat, click **▶ Play the guided demo**. It walks through three changes. Each one shows up **ghosted on the graph** first (green = new, amber = changed, red = removed). Click **Apply** to accept or **Reject** to drop it. The demo is scripted and makes no AI call.
-3. Type your own request (for example "add a page that shows only funded campaigns"). The real AI proposes a patch. You see it ghosted before anything changes.
-4. Press **Ctrl+K** to jump anywhere. Press **Ctrl+Z** to undo.
-5. Click **Share** for a link to the finished app and an `<iframe>` snippet to embed it.
-6. To send a real transaction you need the [Adena wallet](https://www.adena.app/) on Onyx with a little testnet GNOT from https://faucet.gno.land.
+2. In the AI chat, type a request (for example "add a page that shows only funded campaigns"). The AI proposes a change, shown **ghosted on the graph** first (green = new, amber = changed, red = removed). Click **Apply** to accept or **Reject** to drop it.
+3. Press **Ctrl+K** to jump anywhere. Press **Ctrl+Z** to undo.
+4. Click **Share** for a link to the finished app and an `<iframe>` snippet to embed it.
+5. To send a real transaction you need the [Adena wallet](https://www.adena.app/) on Onyx with a little testnet GNOT from https://faucet.gno.land.
 
 ## What it does
 
@@ -24,11 +23,12 @@
 | **One shared model** | AI chat, the graph and the JSON editor all edit one *Application Blueprint*. Nothing is a copy, so they never disagree. |
 | **AI that proposes, never applies** | The assistant returns a validated patch. You review it as a diff on the graph and accept or reject it. A patch that would break the app is rejected before you see it. |
 | **Safe sending** | Every transaction shows a confirmation first: the realm, function, arguments and exact GNOT. A realm PilotStudio didn't publish gets a warning. Adena is switched to the Onyx testnet before sending. PilotStudio never holds keys. |
+| **Problems and fix sessions** | A Problems badge collects failed transactions, failed reads, blueprint problems and AI failures in plain words. If the AI can fix one by editing the app, "Ask AI to fix" opens a Fix session with the error and the blueprint; the usual ghost preview and Apply/Reject apply. Wallet, network and realm problems are explained instead, with Try again. |
 | **Real realm, live data** | The preview reads from and writes to a Gno realm. Reads go through the node's `vm/qeval_json`; writes are real transactions signed by Adena. |
 | **Import any realm** | Paste a `gno.land/r/...` path. PilotStudio reads the realm's functions and builds pages, forms and actions for it. |
 | **Finished-app page** | `/player.html` runs the app on its own, from a link. The whole app is stored inside the link. |
 | **Custom look** | Pick an accent colour, logo and tagline for the finished app. |
-| **Templates and projects** | Crowdfund, guestbook, poll, tip jar, RSVP, bounty board, auction, escrow and DAO treasury templates; save, rename, duplicate, export and import projects. |
+| **Templates and projects** | Crowdfund, guestbook, poll, tip jar, RSVP, bounty board, auction, escrow, DAO treasury and on-chain website templates; save, rename, duplicate, export and import projects. |
 | **Explain view** | Plain-language description of what the app does, generated from the blueprint (no AI needed). |
 | **Quality of life** | Resizable panels, undo/redo, command palette, light and dark themes, works at phone width. |
 
@@ -50,7 +50,7 @@
 | `packages/runtime` | Turns a Blueprint into a running app model (pages, forms, actions) and evaluates conditions as data. |
 | `packages/assistant` | Provider-agnostic assistant (OpenAI-compatible APIs and Gemini). Server-side only; it holds the API key. |
 | `apps/web` | The studio, the finished-app page and the `/api/assistant` endpoint (Vite, React, Tailwind). |
-| `templates/realms` | Gno realms: `counter`, `crowdfund`, `guestbook`, `poll`, `tipjar`, `rsvp`, `bounty`, `auction`, `escrow`, `dao`, each with tests and a `deploy.sh`. |
+| `templates/realms` | Gno realms: `counter`, `crowdfund`, `guestbook`, `poll`, `tipjar`, `rsvp`, `bounty`, `auction`, `escrow`, `dao`, `site`, each with tests and a `deploy.sh`. |
 
 Design choices worth knowing about:
 
@@ -63,14 +63,14 @@ Design choices worth knowing about:
 
 `templates/realms/crowdfund` is an all-or-nothing crowdfunding realm in native GNOT: create a campaign, contribute, the owner withdraws if the goal is met after the deadline, contributors refund if it is missed. It passes 7 tests under `gno test`, and is clean under `gno fmt` and `gno lint`.
 
-The `guestbook`, `poll`, `tipjar` and `rsvp` realms, and the more complex `bounty`, `auction`, `escrow` (no arbiter) and `dao` realms, use the same patterns and ship with tests. Only `crowdfund`'s tests have been run under the real `gno` tool so far; the others were logic-checked in Go and are run by `deploy.sh` before each deploy. `deploy.sh` runs `gno test` before it deploys. See [`templates/realms/README.md`](templates/realms/README.md).
+The `guestbook`, `poll`, `tipjar` and `rsvp` realms, and the more complex `bounty`, `auction`, `escrow` (no arbiter) `dao` and `site` (an owner-edited Markdown website) realms, use the same patterns and ship with tests. Only `crowdfund`'s tests have been run under the real `gno` tool so far; the others were logic-checked in Go and are run by `deploy.sh` before each deploy. `deploy.sh` runs `gno test` before it deploys. See [`templates/realms/README.md`](templates/realms/README.md).
 
 The studio's template gallery expects the realms under the account in `apps/web/src/config.ts` (`TEMPLATE_REALM_OWNER`). Deploy them under that account, or change that value to your own address.
 
 ## Tests
 
-- **Unit tests** (Vitest): 278 across the five packages, run with `pnpm test`.
-- **Browser tests** (Playwright): 15, run with `pnpm e2e`. They run the real app against a fake node, wallet and AI service, covering the ghost preview, apply and undo, the guided demo, share and embed, a Contribute call through the wallet, the Adena network check, and phone layout.
+- **Unit tests** (Vitest): 283 across the five packages, run with `pnpm test`.
+- **Browser tests** (Playwright): 17, run with `pnpm e2e`. They run the real app against a fake node, wallet and AI service, covering the ghost preview, apply and undo, share and embed, a Contribute call through the wallet, the Adena network check, and phone layout, collapsing panels, and the Problems log with fix sessions.
 - **CI** runs type checks, unit tests, the build and the browser tests on every push (`.github/workflows/ci.yml`).
 
 The browser tests use fakes. They do not replace trying the live app with a real wallet.
@@ -87,7 +87,7 @@ cp apps/web/env.example apps/web/.env.local   # then add your AI key (optional)
 pnpm --filter @pilotstudio/web dev
 ```
 
-The studio works without an AI key; only the AI chat needs one (the guided demo does not). Set these in `apps/web/.env.local`, or in Vercel's settings:
+The studio works without an AI key; only the AI chat needs one. Set these in `apps/web/.env.local`, or in Vercel's settings:
 
 ```
 LLM_API_KEY=...

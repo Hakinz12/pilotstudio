@@ -295,7 +295,7 @@ function Inner({ blueprint: real, onChange, focus, ghost }: Props) {
           minZoom={0.2}
           deleteKeyCode={ghost ? null : ["Delete", "Backspace"]}
         >
-          <Background />
+          <Background gap={24} size={1} color="var(--line)" />
           <Controls showInteractive={false} />
         </ReactFlow>
 

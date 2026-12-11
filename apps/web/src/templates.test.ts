@@ -25,5 +25,5 @@ test("realm templates have unique ids and well-formed realm paths", () => {
   for (const t of TEMPLATES) {
     if ("importRealm" in t.make) expect(t.make.importRealm, t.id).toMatch(/^gno\.land\/r\/g1[a-z0-9]+\/[a-z0-9_]+$/);
   }
-  expect(ids).toEqual(expect.arrayContaining(["blank", "crowdfund", "guestbook", "poll", "tipjar", "rsvp", "bounty", "auction", "escrow", "dao"]));
+  expect(ids).toEqual(expect.arrayContaining(["blank", "crowdfund", "guestbook", "poll", "tipjar", "rsvp", "bounty", "auction", "escrow", "dao", "site"]));
 });

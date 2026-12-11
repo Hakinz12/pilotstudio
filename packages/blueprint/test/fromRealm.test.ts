@@ -171,6 +171,11 @@ describe("the shipped realm templates all import into valid apps", () => {
       actions: ["Fund", "Propose", "Vote", "Execute"],
       reads: ["TreasuryBalance", "MemberCount", "ProposalCount", "StatsJSON", "ListJSON"],
     },
+    site: {
+      fns: [fn("SetSiteName", [["name", "string"]], true), fn("SetPage", [["slug", "string"], ["title", "string"], ["body", "string"]], true), fn("DeletePage", [["slug", "string"]], true), fn("PageCount", [], false, ["int"]), fn("SiteName", [], false, ["string"]), fn("PagesJSON", [], false, ["string"]), fn("Render", [["path", "string"]], false, ["string"])],
+      actions: ["SetSiteName", "SetPage", "DeletePage"],
+      reads: ["PageCount", "SiteName", "PagesJSON"],
+    },
   };
   for (const [name, t] of Object.entries(templates)) {
     it(`${name}`, () => {

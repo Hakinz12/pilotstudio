@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 
-/** Panel sizes, remembered per browser. All values are clamped, so a damaged saved value can't break the layout. */
+/** Panel sizes and which side panels are open, remembered per browser. Sizes are clamped, so a damaged saved value can't break the layout. */
 export interface Layout {
-  tree: number; // px, left structure panel
-  chat: number; // px, right assistant panel
-  split: number; // 0-1, share of the centre taken by the graph in the "Graph and app" view
+  chat: number; // px, left assistant panel
+  app: number; // px, right live-app panel
+  chatOpen: boolean;
+  appOpen: boolean;
 }
 
-export const DEFAULT_LAYOUT: Layout = { tree: 224, chat: 352, split: 0.6 };
-export const LIMITS = { tree: [160, 420], chat: [280, 560], split: [0.25, 0.8] } as const;
+export const DEFAULT_LAYOUT: Layout = { chat: 340, app: 400, chatOpen: true, appOpen: true };
+export const LIMITS = { chat: [280, 560], app: [320, 640] } as const;
 const KEY = "pilotstudio.layout.v1";
 
 export const clamp = (n: number, [lo, hi]: readonly [number, number]): number => Math.min(hi, Math.max(lo, n));
@@ -16,10 +17,12 @@ export const clamp = (n: number, [lo, hi]: readonly [number, number]): number =>
 export function sanitize(raw: unknown): Layout {
   const r = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
   const num = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
+  const bool = (v: unknown, fallback: boolean) => (typeof v === "boolean" ? v : fallback);
   return {
-    tree: clamp(num(r["tree"], DEFAULT_LAYOUT.tree), LIMITS.tree),
     chat: clamp(num(r["chat"], DEFAULT_LAYOUT.chat), LIMITS.chat),
-    split: clamp(num(r["split"], DEFAULT_LAYOUT.split), LIMITS.split),
+    app: clamp(num(r["app"], DEFAULT_LAYOUT.app), LIMITS.app),
+    chatOpen: bool(r["chatOpen"], DEFAULT_LAYOUT.chatOpen),
+    appOpen: bool(r["appOpen"], DEFAULT_LAYOUT.appOpen),
   };
 }
 
@@ -41,7 +44,7 @@ export function useLayout() {
       /* private mode: sizes just won't survive a reload */
     }
   }, [layout]);
-  const set = useCallback(<K extends keyof Layout>(key: K, value: number) => setLayout((l) => sanitize({ ...l, [key]: value })), []);
+  const set = useCallback(<K extends keyof Layout>(key: K, value: Layout[K]) => setLayout((l) => sanitize({ ...l, [key]: value })), []);
   const reset = useCallback((key?: keyof Layout) => setLayout((l) => (key ? { ...l, [key]: DEFAULT_LAYOUT[key] } : DEFAULT_LAYOUT)), []);
   return { layout, set, reset };
 }

@@ -18,6 +18,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { runQuery, type QueryOutcome } from "../chain";
 import { CALL_GAS_FEE_UGNOT, CALL_GAS_WANTED } from "../config";
+import { reportProblem, RETRY_EVENT } from "../problems/store";
 import { summarizeCall, type CallSummary } from "../safety";
 import { ConfirmSend } from "../shell/ConfirmSend";
 import type { WalletState } from "../wallet";
@@ -64,6 +65,13 @@ export function Preview({ app, wallet }: { app: RuntimeApp; wallet: WalletState 
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app, pageId, routeKey, tick]);
+
+  // "Try again" in the Problems drawer asks the page to reload its live data.
+  useEffect(() => {
+    const retry = () => setTick((t) => t + 1);
+    window.addEventListener(RETRY_EVENT, retry);
+    return () => window.removeEventListener(RETRY_EVENT, retry);
+  }, []);
 
   const go = useCallback((route: string) => {
     try {
@@ -129,6 +137,7 @@ export function Preview({ app, wallet }: { app: RuntimeApp; wallet: WalletState 
               ? `${raw} GNOT was attached to a function that does not take payment. Leave the "Send GNOT" amount empty for this action and try again. Only functions that collect payment (for example Buy, Bid, Fund or Post) need an amount.`
               : raw,
         });
+        reportProblem({ source: "Transaction", subject: action.name, detail: raw });
         applyEffects(onError);
         return { ok: false };
       } finally {
@@ -293,7 +302,10 @@ function Loading() {
     </div>
   );
 }
-function Failed({ message }: { message: string }) {
+function Failed({ message, report = true }: { message: string; report?: boolean }) {
+  useEffect(() => {
+    if (report) reportProblem({ source: "Read", subject: "Live data", detail: message });
+  }, [message, report]);
   return <p className="card text-sm" style={{ borderColor: "var(--danger)" }}>{message}</p>;
 }
 
@@ -414,7 +426,7 @@ function FormView({ el, ctx }: { el: Extract<RuntimeElement, { kind: "form" }>; 
   const [values, setValues] = useState<Record<string, string | boolean>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  if (!action) return <Failed message={`The form "${el.title}" is not connected to a realm action.`} />;
+  if (!action) return <Failed report={false} message={`The form "${el.title}" is not connected to a realm action.`} />;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();

@@ -8,7 +8,7 @@
 set -euo pipefail
 
 if [ "$#" -ne 3 ]; then
-  echo "Usage: $0 <realm: counter|crowdfund|guestbook|poll|tipjar|rsvp> <g1 address> <key name>" >&2
+  echo "Usage: $0 <realm: counter|crowdfund|guestbook|poll|tipjar|rsvp|bounty|auction|escrow|dao|site> <g1 address> <key name>" >&2
   exit 1
 fi
 realm="$1"; addr="$2"; key="$3"
@@ -20,7 +20,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cp -r "$here/$realm/." "$work/"
 path="gno.land/r/$addr/$realm"
-sed -i "s#gno.land/r/demo/$realm#$path#g" "$work/gnomod.toml" "$work"/*.gno
+sed -i "s#gno.land/r/demo/$realm#$path#g;s#OWNER_ADDRESS#$addr#g" "$work/gnomod.toml" "$work"/*.gno
 
 cd "$work"
 echo "== gno test ($path)"

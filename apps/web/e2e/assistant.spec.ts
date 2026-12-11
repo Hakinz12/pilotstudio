@@ -1,4 +1,7 @@
+import type { Page } from "@playwright/test";
 import { expect, test, waitForStudio } from "./fixtures";
+
+const aboutNode = (page: Page) => page.locator('.react-flow__node:has-text("About"):not(:has([data-ghost]))');
 
 const proposal = {
   summary: "Add an About page",
@@ -16,16 +19,16 @@ test("an AI proposal is previewed on the graph, applied on approval, and can be 
   await expect(page.getByText("Proposed change: Add an About page")).toBeVisible();
   await expect(page.locator("[data-ghost=added]")).toHaveCount(1);
   await expect(page.getByText(/Previewing a proposed change/)).toBeVisible();
-  await expect(page.locator("aside[aria-label=Project]").getByText("About", { exact: true })).toHaveCount(0); // not applied yet
+  await expect(aboutNode(page)).toHaveCount(0); // not applied yet
 
   await page.getByRole("button", { name: "Apply" }).click();
   await expect(page.locator("[data-ghost]")).toHaveCount(0);
-  await expect(page.locator("aside[aria-label=Project]").getByText("About", { exact: true })).toBeVisible();
+  await expect(aboutNode(page)).toBeVisible();
 
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.locator("aside[aria-label=Project]").getByText("About", { exact: true })).toHaveCount(0);
+  await expect(aboutNode(page)).toHaveCount(0);
   await page.keyboard.press("Control+Shift+Z");
-  await expect(page.locator("aside[aria-label=Project]").getByText("About", { exact: true })).toBeVisible();
+  await expect(aboutNode(page)).toBeVisible();
 });
 
 test("rejecting a proposal changes nothing", async ({ page }) => {
@@ -36,7 +39,7 @@ test("rejecting a proposal changes nothing", async ({ page }) => {
   await page.getByRole("button", { name: "Send" }).click();
   await page.getByRole("button", { name: "Reject" }).click();
   await expect(page.locator("[data-ghost]")).toHaveCount(0);
-  await expect(page.locator("aside[aria-label=Project]").getByText("About", { exact: true })).toHaveCount(0);
+  await expect(aboutNode(page)).toHaveCount(0);
 });
 
 test("a missing AI service shows a readable error, not a crash", async ({ page }) => {
@@ -45,17 +48,4 @@ test("a missing AI service shows a readable error, not a crash", async ({ page }
   await page.getByLabel("Message").fill("hello");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByRole("alert")).toContainText("isn't set up");
-});
-
-test("the guided demo works without calling the AI", async ({ page, fakes }) => {
-  await page.goto("/");
-  await waitForStudio(page);
-  await page.getByRole("button", { name: /Play the guided demo/ }).click();
-  for (let step = 0; step < 3; step++) {
-    await page.getByRole("button", { name: "Apply" }).click();
-    if (step < 2) await page.getByRole("button", { name: "Next demo step" }).click();
-  }
-  await expect(page.getByText("That's the tour")).toBeVisible();
-  await expect(page.locator("aside[aria-label=Project]").getByText("About", { exact: true })).toBeVisible();
-  expect(fakes.ai.calls).toBe(0);
 });
