@@ -48,23 +48,23 @@ func TestEditingReplacesInPlace(cur realm, t *testing.T) {
 func TestOnlyTheOwnerCanEdit(cur realm, t *testing.T) {
 	reset()
 	testing.SetRealm(testing.NewUserRealm(stranger))
-	uassert.AbortsWithMessage(t, errOwner, func() { SetPage(cross(cur), "x", "X", "y") })
-	uassert.AbortsWithMessage(t, errOwner, func() { SetSiteName(cross(cur), "Mine now") })
-	uassert.AbortsWithMessage(t, errOwner, func() { DeletePage(cross(cur), "x") })
+	uassert.AbortsWithMessage(t, cur, errOwner, func() { SetPage(cross(cur), "x", "X", "y") })
+	uassert.AbortsWithMessage(t, cur, errOwner, func() { SetSiteName(cross(cur), "Mine now") })
+	uassert.AbortsWithMessage(t, cur, errOwner, func() { DeletePage(cross(cur), "x") })
 	uassert.Equal(t, 0, PageCount())
 }
 
 func TestBadInputIsRejected(cur realm, t *testing.T) {
 	reset()
 	testing.SetRealm(testing.NewUserRealm(address(ownerAddr)))
-	uassert.AbortsWithMessage(t, errSlug, func() { SetPage(cross(cur), "About Us", "t", "b") })
-	uassert.AbortsWithMessage(t, errSlug, func() { SetPage(cross(cur), "", "t", "b") })
-	uassert.AbortsWithMessage(t, errTitle, func() { SetPage(cross(cur), "a", "", "b") })
-	uassert.AbortsWithMessage(t, errTitle, func() { SetPage(cross(cur), "a", "two\nlines", "b") })
-	uassert.AbortsWithMessage(t, errBody, func() { SetPage(cross(cur), "a", "t", "bad\x01char") })
-	uassert.AbortsWithMessage(t, errBody, func() { SetPage(cross(cur), "a", "t", strings.Repeat("x", maxBodyLen+1)) })
-	uassert.AbortsWithMessage(t, errName, func() { SetSiteName(cross(cur), " ") })
-	uassert.AbortsWithMessage(t, errUnknown, func() { DeletePage(cross(cur), "nope") })
+	uassert.AbortsWithMessage(t, cur, errSlug, func() { SetPage(cross(cur), "About Us", "t", "b") })
+	uassert.AbortsWithMessage(t, cur, errSlug, func() { SetPage(cross(cur), "", "t", "b") })
+	uassert.AbortsWithMessage(t, cur, errTitle, func() { SetPage(cross(cur), "a", "", "b") })
+	uassert.AbortsWithMessage(t, cur, errTitle, func() { SetPage(cross(cur), "a", "two\nlines", "b") })
+	uassert.AbortsWithMessage(t, cur, errBody, func() { SetPage(cross(cur), "a", "t", "bad\x01char") })
+	uassert.AbortsWithMessage(t, cur, errBody, func() { SetPage(cross(cur), "a", "t", strings.Repeat("x", maxBodyLen+1)) })
+	uassert.AbortsWithMessage(t, cur, errName, func() { SetSiteName(cross(cur), " ") })
+	uassert.AbortsWithMessage(t, cur, errUnknown, func() { DeletePage(cross(cur), "nope") })
 }
 
 func TestPageLimit(cur realm, t *testing.T) {
@@ -74,7 +74,7 @@ func TestPageLimit(cur realm, t *testing.T) {
 		SetPage(cross(cur), "p"+string(rune('a'+i%26))+string(rune('a'+i/26)), "P", "b")
 	}
 	uassert.Equal(t, maxPages, PageCount())
-	uassert.AbortsWithMessage(t, errFull, func() { SetPage(cross(cur), "extra", "P", "b") })
+	uassert.AbortsWithMessage(t, cur, errFull, func() { SetPage(cross(cur), "extra", "P", "b") })
 }
 
 func TestJSONEscapesLineBreaksAndQuotes(cur realm, t *testing.T) {
