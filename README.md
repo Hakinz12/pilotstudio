@@ -25,6 +25,7 @@
 | **One shared model** | AI chat, the graph and the JSON editor all edit one *Application Blueprint*. Nothing is a copy, so they never disagree. |
 | **AI that proposes, never applies** | The assistant returns a validated patch. You review it as a diff on the graph and accept or reject it. A patch that would break the app is rejected before you see it. |
 | **Safe sending** | Every transaction shows a confirmation first: the realm, function, arguments and exact GNOT. A realm PilotStudio didn't publish gets a warning. Adena is switched to the Onyx testnet before sending. PilotStudio never holds keys. |
+| **Verify before you sign** | Gno realms are open source, so the confirmation has a **Read this realm's code** button. It fetches the realm's real source from the chain (`vm/qfile`), not from PilotStudio, and highlights the function you are about to call. The Explain tab has the same button for every function the app uses. |
 | **Realm tab (AI writes realms)** | Describe a realm in plain language. The AI drafts the code and tests from a tested reference, static checks flag wrong imports, old APIs, missing pieces and anything that moves GNOT, and you download one script that runs `gno test` and deploys only if it passes. Then import the realm to build an app for it. |
 | **Problems and fix sessions** | A Problems badge collects failed transactions, failed reads, blueprint problems and AI failures in plain words. If the AI can fix one by editing the app, "Ask AI to fix" opens a Fix session with the error and the blueprint; the usual ghost preview and Apply/Reject apply. Wallet, network and realm problems are explained instead, with Try again. |
 | **Real realm, live data** | The preview reads from and writes to a Gno realm. Reads go through the node's `vm/qeval_json`; writes are real transactions signed by Adena. |
@@ -74,8 +75,8 @@ The studio's template gallery expects the realms under the account in `apps/web/
 
 ## Tests
 
-- **Unit tests** (Vitest): 303 across the five packages, run with `pnpm test`.
-- **Browser tests** (Playwright): 21, run with `pnpm e2e`. They run the real app against a fake node, wallet and AI service, covering the ghost preview, apply and undo, share and embed, a Contribute call through the wallet, the Adena network check, and phone layout, collapsing panels, and the Problems log with fix sessions.
+- **Unit tests** (Vitest): 310 across the five packages, run with `pnpm test`.
+- **Browser tests** (Playwright): 23, run with `pnpm e2e`. They run the real app against a fake node, wallet and AI service, covering the ghost preview, apply and undo, share and embed, a Contribute call through the wallet, the Adena network check, and phone layout, collapsing panels, the Problems log with fix sessions, and reading a realm's source before signing.
 - **CI** runs type checks, unit tests, the build and the browser tests on every push (`.github/workflows/ci.yml`).
 
 The browser tests use fakes. They do not replace trying the live app with a real wallet.

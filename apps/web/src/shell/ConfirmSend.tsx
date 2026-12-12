@@ -1,5 +1,6 @@
 import { formatGnot } from "@pilotstudio/gno-client";
 import { useEffect, useState } from "react";
+import { SourceViewer } from "./SourceViewer";
 import { rememberRealm, type CallSummary } from "../safety";
 
 interface Props {
@@ -11,12 +12,13 @@ interface Props {
 /** Shown before every transaction, so the person sees exactly what Adena is about to be asked to sign. */
 export function ConfirmSend({ summary, onConfirm, onCancel }: Props) {
   const [trust, setTrust] = useState(false);
+  const [reading, setReading] = useState(false);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCancel();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !reading && onCancel();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel]);
+  }, [onCancel, reading]);
 
   const confirm = () => {
     if (summary.unfamiliarRealm && trust) rememberRealm(summary.realmPath);
@@ -38,6 +40,7 @@ export function ConfirmSend({ summary, onConfirm, onCancel }: Props) {
         <dl className="space-y-1 text-sm">
           <div><dt className="muted inline">Action: </dt><dd className="inline mono">{summary.functionName}</dd></div>
           <div><dt className="muted inline">Realm: </dt><dd className="inline mono break-all">{summary.realmPath}</dd></div>
+          <div><button className="underline" style={{ color: "var(--accent)" }} onClick={() => setReading(true)}>Read this realm's code</button> <span className="muted text-xs">(stored on the chain, so you can check what it does)</span></div>
           <div><dt className="muted inline">Network: </dt><dd className="inline">Onyx testnet (onyx-1)</dd></div>
           <div>
             <dt className="muted inline">Sends: </dt>
@@ -63,6 +66,7 @@ export function ConfirmSend({ summary, onConfirm, onCancel }: Props) {
           <button className="btn-quiet" onClick={onCancel}>Cancel</button>
         </div>
       </div>
+      {reading && <SourceViewer realmPath={summary.realmPath} functionName={summary.functionName} onClose={() => setReading(false)} />}
     </div>
   );
 }

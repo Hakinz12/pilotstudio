@@ -114,6 +114,20 @@ describe("createGnoClient", () => {
     expect(node.calls[0]).toMatchObject({ path: "vm/qrender", data: `${REALM}:3`, url: "https://rpc.test:443" });
   });
 
+  it("lists a realm's source files without tests, and reads one file", async () => {
+    const node = fakeNode((_path, data) => (data.endsWith(".gno") ? { data: "package guestbook\n" } : { data: "guestbook.gno\nguestbook_test.gno\nx_filetest.gno\ngnomod.toml\n" }));
+    expect(await node.client.files(REALM)).toEqual(["guestbook.gno"]);
+    expect(await node.client.source(REALM, "guestbook.gno")).toBe("package guestbook\n");
+    expect(node.calls[0]).toMatchObject({ path: "vm/qfile", data: REALM });
+    expect(node.calls[1]).toMatchObject({ path: "vm/qfile", data: `${REALM}/guestbook.gno` });
+  });
+
+  it("refuses odd file names", async () => {
+    const node = fakeNode(() => ({}));
+    await expect(node.client.source(REALM, "../secret.gno")).rejects.toThrow(ArgError);
+    await expect(node.client.source(REALM, "a/b.gno")).rejects.toThrow(ArgError);
+  });
+
   it("returns an empty string for an empty render", async () => {
     expect(await fakeNode(() => ({})).client.render(REALM)).toBe("");
   });

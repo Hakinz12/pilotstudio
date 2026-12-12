@@ -143,3 +143,20 @@ describe("createAdapterFromEnv", () => {
     expect(seen).toEqual(["gemini:401:nope"]);
   });
 });
+
+describe("OpenAI-compatible adapter: readable limit errors", () => {
+  it("explains a too-large request and includes what the service said (without the key)", async () => {
+    const f = fake(413, { error: { message: `Request too large for model on tokens per minute (TPM): Limit 12000. key ${KEY}` } });
+    const error = await make(f).generate(request).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(LlmError);
+    expect((error as LlmError).message).toMatch(/too big for this AI model/);
+    expect((error as LlmError).message).toMatch(/Limit 12000/);
+    expect((error as LlmError).message).not.toContain(KEY);
+  });
+  it("keeps the tool-calling hint for other 400s and adds the service's reason", async () => {
+    const f = fake(400, { error: { message: "tools are not supported for this model" } });
+    const error = (await make(f).generate(request).catch((e: unknown) => e)) as LlmError;
+    expect(error.message).toMatch(/tool calling/);
+    expect(error.message).toMatch(/tools are not supported/);
+  });
+});

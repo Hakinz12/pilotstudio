@@ -4,6 +4,9 @@ import { parseQfuncs, type RealmFunction } from "./funcs.js";
 import { ugnotFromCoins } from "./gnot.js";
 import { GnoDecodeError, decodeTypedValues, parseQevalText, type GnoValue } from "./values.js";
 
+/** A plain Gno source file name: no folders, no dots other than the extension. */
+const SOURCE_FILE = /^[A-Za-z0-9_-]+\.gno$/;
+
 export interface GnoClient {
   /** `Render(path)` of a realm, as text (markdown). */
   render(realmPath: string, renderPath?: string): Promise<string>;
@@ -11,6 +14,10 @@ export interface GnoClient {
   read(realmPath: string, functionName: string, args?: readonly GnoArg[]): Promise<GnoValue[]>;
   /** Like `read`, for a function that returns a JSON string: returns the parsed value. */
   readJson(realmPath: string, functionName: string, args?: readonly GnoArg[]): Promise<unknown>;
+  /** The names of a deployed realm's source files (tests excluded). Gno keeps source on chain, so anyone can read it. */
+  files(realmPath: string): Promise<string[]>;
+  /** One source file of a deployed realm, exactly as stored on chain. */
+  source(realmPath: string, file: string): Promise<string>;
   /** Native balance in ugnot. */
   balance(address: string): Promise<bigint>;
   /** Every exported function of a deployed realm, with parameter and result types. */
@@ -54,6 +61,21 @@ export function createGnoClient(options: AbciOptions): GnoClient {
     async functions(realmPath) {
       if (!REALM_PATH.test(realmPath)) throw new ArgError("realmPath", `"${realmPath}" is not a valid realm path.`);
       return parseQfuncs(await abciQuery(options, "vm/qfuncs", realmPath));
+    },
+
+    async files(realmPath) {
+      if (!REALM_PATH.test(realmPath)) throw new ArgError("realmPath", `"${realmPath}" is not a valid realm path.`);
+      const text = await abciQuery(options, "vm/qfile", realmPath);
+      return text
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((name) => SOURCE_FILE.test(name) && !/_test\.gno$|_filetest\.gno$/.test(name));
+    },
+
+    async source(realmPath, file) {
+      if (!REALM_PATH.test(realmPath)) throw new ArgError("realmPath", `"${realmPath}" is not a valid realm path.`);
+      if (!SOURCE_FILE.test(file)) throw new ArgError("file", `"${file}" is not a source file name.`);
+      return abciQuery(options, "vm/qfile", `${realmPath}/${file}`);
     },
 
     async balance(address) {

@@ -37,8 +37,8 @@ Then ask once more, for example "Add a page that only shows funded campaigns". S
 **Say:** "The AI, the graph and the code all edit the same blueprint, so they never disagree. And everything is undoable."
 
 ### 1:55 to 2:25. The on-chain moment
-**On screen:** click **Open app** to open the finished app. Click **Connect Adena**, open a campaign, enter 1 GNOT, click **Contribute**, check the confirmation (realm, amount, network), click **Continue to wallet**, approve in Adena.
-**Say:** "This is the finished app on its own page. I connect my wallet and contribute one GNOT. The app first shows exactly what will be sent, then Adena signs it. That's a real transaction."
+**On screen:** click **Open app** to open the finished app. Click **Connect Adena**, open a campaign, enter 1 GNOT, click **Contribute**, check the confirmation (realm, amount, network), click **Read this realm's code** to show the real source from the chain with the Contribute function highlighted, close it, click **Continue to wallet**, approve in Adena.
+**Say:** "This is the finished app on its own page. I connect my wallet and contribute one GNOT. The app first shows exactly what will be sent, and I can read the realm's actual source from the chain before I sign. Then Adena signs it. That's a real transaction."
 Wait for "Contribute succeeded" and show the transaction hash. If you have time, open the transaction on an Onyx explorer.
 **Only show this if it really works.** If the transaction fails, say what happened and show the plain-language error. Don't fake it.
 
@@ -48,7 +48,7 @@ Wait for "Contribute succeeded" and show the transaction hash. If you have time,
 
 ### 2:45 to 3:00. Proof and honesty
 **On screen:** the GitHub repo and README, then the Actions tab with a green check.
-**Say:** "303 unit tests and 21 browser tests run on every push. I built this with an AI coding assistant, and the README says so. It's a testnet tool: the AI edits the app, it doesn't write new realms yet. Try it at pilotstudio.vercel.app."
+**Say:** "310 unit tests and 23 browser tests run on every push. I built this with an AI coding assistant, and the README says so. It's a testnet tool: the AI edits the app and drafts realms, and you deploy them yourself after the tests pass. Try it at pilotstudio.vercel.app."
 
 ## Shot list (checklist)
 

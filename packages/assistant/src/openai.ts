@@ -45,8 +45,9 @@ export function createOpenAiAdapter(options: OpenAiOptions): LlmAdapter {
         });
         payload = await response.json().catch(() => undefined);
         if (!response.ok) {
-          options.onError?.({ status: response.status, detail: redact(errorText(payload), options.apiKey) });
-          throw httpError(response.status);
+          const detail = redact(errorText(payload), options.apiKey);
+          options.onError?.({ status: response.status, detail });
+          throw httpError(response.status, detail);
         }
       } catch (error) {
         if (error instanceof LlmError) throw error;
@@ -87,11 +88,15 @@ function errorText(payload: unknown): string {
   return "";
 }
 
-function httpError(status: number): LlmError {
+function httpError(status: number, detail = ""): LlmError {
   if (status === 429) return new LlmError("rate_limited", "The AI is busy right now. Try again in a moment.");
   if (status === 401 || status === 403) return new LlmError("auth", "The AI service rejected the server's credentials.");
   if (status >= 500) return new LlmError("unavailable", "The AI service had a problem. Try again shortly.");
-  return new LlmError("bad_request", "The AI service could not process this request. The chosen model may not support tool calling.");
+  const why = detail ? ` The service said: ${detail.slice(0, 240)}` : "";
+  if (status === 413 || /too large|reduce your message|context length|maximum context|tokens per minute/i.test(detail)) {
+    return new LlmError("bad_request", `The request is too big for this AI model's limits. Use a model with a larger limit, or try again in a minute.${why}`);
+  }
+  return new LlmError("bad_request", `The AI service could not process this request. The chosen model may not support tool calling.${why}`);
 }
 
 // ---- request ----------------------------------------------------------------

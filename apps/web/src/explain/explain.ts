@@ -4,7 +4,7 @@ import type { Condition, RuntimeApp, RuntimeElement } from "@pilotstudio/runtime
 export interface Explanation {
   summary: string;
   pages: { title: string; route: string; isHome: boolean; points: string[] }[];
-  chain: { kind: "read" | "write"; fn: string; realm: string; where: string[]; sendsFunds: boolean }[];
+  chain: { kind: "read" | "write"; fn: string; realm: string; realmPath: string; where: string[]; sendsFunds: boolean }[];
   notes: string[];
 }
 
@@ -92,8 +92,8 @@ export function explainApp(app: RuntimeApp): Explanation {
   }));
 
   const chain: Explanation["chain"] = [
-    ...Object.values(app.queries).map((q) => ({ kind: "read" as const, fn: q.functionName, realm: shortRealm(q.realmPath), where: [...(where.get(`q:${q.id}`) ?? [])], sendsFunds: false })),
-    ...Object.values(app.actions).map((a) => ({ kind: "write" as const, fn: a.functionName, realm: shortRealm(a.realmPath), where: [...(where.get(`a:${a.id}`) ?? [])], sendsFunds: Boolean(a.sendFromField) })),
+    ...Object.values(app.queries).map((q) => ({ kind: "read" as const, fn: q.functionName, realm: shortRealm(q.realmPath), realmPath: q.realmPath, where: [...(where.get(`q:${q.id}`) ?? [])], sendsFunds: false })),
+    ...Object.values(app.actions).map((a) => ({ kind: "write" as const, fn: a.functionName, realm: shortRealm(a.realmPath), realmPath: a.realmPath, where: [...(where.get(`a:${a.id}`) ?? [])], sendsFunds: Boolean(a.sendFromField) })),
   ];
 
   const reads = chain.filter((c) => c.kind === "read").length;

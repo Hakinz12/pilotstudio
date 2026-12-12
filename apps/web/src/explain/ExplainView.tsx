@@ -1,7 +1,10 @@
+import { useState } from "react";
+import { SourceViewer } from "../shell/SourceViewer";
 import type { Explanation } from "./explain";
 
 /** "How this app works": the whole app in plain English, for people who did not build it. */
 export function ExplainView({ explanation: e }: { explanation: Explanation }) {
+  const [reading, setReading] = useState<{ realmPath: string; fn: string }>();
   return (
     <div className="scroll-thin h-full overflow-y-auto">
       <div className="mx-auto max-w-2xl space-y-5 pb-6">
@@ -32,6 +35,7 @@ export function ExplainView({ explanation: e }: { explanation: Explanation }) {
                   <span className="badge" data-tone={c.kind === "write" ? "good" : "live"}>{c.kind === "write" ? "Transaction" : "Read"}</span>
                   <code className="mono">{c.fn}</code>
                   <span className="muted text-xs">on {c.realm}{c.sendsFunds ? " · attaches GNOT" : ""}{c.where.length > 0 ? ` · used on ${c.where.join(", ")}` : " · not used on any page"}</span>
+                  <button className="ml-auto underline text-xs" style={{ color: "var(--accent)" }} onClick={() => setReading({ realmPath: c.realmPath, fn: c.fn })}>Read the code</button>
                 </div>
               ))}
             </div>
@@ -44,6 +48,7 @@ export function ExplainView({ explanation: e }: { explanation: Explanation }) {
           </section>
         )}
       </div>
+      {reading && <SourceViewer realmPath={reading.realmPath} functionName={reading.fn} onClose={() => setReading(undefined)} />}
     </div>
   );
 }

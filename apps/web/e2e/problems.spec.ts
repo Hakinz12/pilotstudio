@@ -59,3 +59,30 @@ test("a problem the app cannot fix explains itself and offers Try again instead"
   await expect(drawer.getByRole("button", { name: "Ask AI to fix" })).toHaveCount(0);
   await expect(drawer.getByRole("button", { name: "Try again" })).toBeVisible();
 });
+
+test("before signing you can read the realm's code, with the called function highlighted", async ({ page }) => {
+  await page.goto("/");
+  await waitForStudio(page);
+  const live = page.getByRole("region", { name: "Live app" });
+  await live.getByRole("button", { name: "Connect Adena" }).click();
+  await live.getByRole("button", { name: "Open" }).nth(1).click();
+  await live.getByLabel(/Amount/).fill("1");
+  await live.getByRole("button", { name: "Contribute", exact: true }).click();
+  await page.getByRole("button", { name: "Read this realm's code" }).click();
+  const source = page.getByRole("dialog", { name: "Realm source" });
+  await expect(source.getByLabel("Source code")).toContainText("func Contribute(cur realm, id int)");
+  await expect(source.getByText("Highlighted: Contribute")).toBeVisible();
+  expect(await source.locator('[data-highlight="true"]').count()).toBeGreaterThanOrEqual(5);
+  await page.keyboard.press("Escape");
+  await expect(source).toHaveCount(0);
+  // The confirmation is still open underneath.
+  await expect(page.getByRole("button", { name: "Continue to wallet" })).toBeVisible();
+});
+
+test("the Explain tab offers the code for each realm function", async ({ page }) => {
+  await page.goto("/");
+  await waitForStudio(page);
+  await page.getByRole("button", { name: "Explain", exact: true }).click();
+  await page.getByRole("button", { name: "Read the code" }).first().click();
+  await expect(page.getByRole("dialog", { name: "Realm source" }).getByLabel("Source code")).toBeVisible();
+});
