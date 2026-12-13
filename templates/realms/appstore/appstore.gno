@@ -284,8 +284,8 @@ func add(owner address, name, tagline, realmPath, blueprint string, forkOf int) 
 }
 
 func get(id int) *App {
-	v, ok := apps.Get(padID(id))
-	if !ok {
+	v := apps.Get(padID(id)) // nil when there is no such key
+	if v == nil {
 		return nil
 	}
 	return v.(*App)
