@@ -155,7 +155,8 @@ func ListJSON(offset, count int) string {
 	}
 	out := "["
 	n := 0
-	if count > 0 {
+	// An empty tree is answered here: the tree's offset walk is not meant to be called on one.
+	if count > 0 && offset < apps.Size() {
 		apps.ReverseIterateByOffset(offset, count, func(_ string, v any) bool {
 			if n > 0 {
 				out += ","

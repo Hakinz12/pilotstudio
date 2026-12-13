@@ -91,9 +91,15 @@ export async function abciQuery(options: AbciOptions, path: string, data: string
   return base.Data ? new TextDecoder().decode(base64ToBytes(base.Data)) : "";
 }
 
-/** Chain error logs are multi-line stack-like text; keep the first meaningful line for display. */
-function cleanLog(log: string | undefined): string {
+/**
+ * Chain error logs are multi-line: a "--= Error =--" banner, then lines such as "Data: ..." and "Msg: ...",
+ * then a stack trace. Keep the lines that say what went wrong.
+ */
+export function cleanLog(log: string | undefined): string {
   if (!log) return "";
-  const line = log.split("\n").map((l) => l.trim()).find((l) => l !== "") ?? "";
-  return line.length > 300 ? `${line.slice(0, 300)}…` : line;
+  const lines = log.split("\n").map((l) => l.trim()).filter((l) => l !== "" && !/^--=.*=--$/.test(l));
+  const stackAt = lines.findIndex((l) => /^(stacktrace|stack|goroutine)\b/i.test(l));
+  const meaningful = (stackAt === -1 ? lines : lines.slice(0, stackAt)).slice(0, 3).join(" ");
+  const text = meaningful || lines[0] || "";
+  return text.length > 300 ? `${text.slice(0, 300)}…` : text;
 }

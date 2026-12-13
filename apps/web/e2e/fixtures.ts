@@ -55,6 +55,11 @@ export const test = base.extend<{ fakes: Fakes }>({
         const data = Buffer.from(readReply(payload)).toString("base64");
         await route.fulfill({ json: { jsonrpc: "2.0", id: body.id, result: { response: { ResponseBase: { Data: data } } } } });
       };
+      if (/\.AppCount\(\)/.test(query)) {
+        const count = JSON.stringify([{ T: { "@type": "/gno.PrimitiveType", value: "32" }, V: { "@type": "/gno.StringValue", value: String(fakes.gallery.apps.length) } }]);
+        await route.fulfill({ json: { jsonrpc: "2.0", id: body.id, result: { response: { ResponseBase: { Data: Buffer.from(count).toString("base64") } } } } });
+        return;
+      }
       const list = /\.ListJSON\((\d+),\s*(\d+)\)/.exec(query);
       if (list) return reply(fakes.gallery.apps.slice(Number(list[1]), Number(list[1]) + Number(list[2])));
       const mine = /\.OwnerJSON\("([^"]*)"\)/.exec(query);

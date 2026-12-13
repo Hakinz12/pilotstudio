@@ -19,7 +19,7 @@ Realms that PilotStudio's templates and generators start from. Each one is a sma
 
 These files target Gno `0.9` as declared in `gnomod.toml`, written against the `chain/mainnet` branch of `gnolang/gno` (the code Onyx follows).
 
-**Status of the tests.** `crowdfund`, `bounty`, `auction`, `escrow`, `dao` and `site` have passed their tests under the real `gno test` (deploy.sh runs them before every deploy). `appstore` is new: its tests are written the same way but have not been run under `gno test` yet. `guestbook`, `poll`, `tipjar`, `rsvp` and `counter` were run during development only in plain Go with stand-ins for the Gno libraries. Run `./deploy.sh <name> <your g1 address> <key>` (below): it runs `gno test` first and stops if anything fails.
+**Status of the tests.** `crowdfund`, `bounty`, `auction`, `escrow`, `dao` and `site` have passed their tests under the real `gno test` (deploy.sh runs them before every deploy). `appstore` has passed its tests under `gno test` too. `guestbook`, `poll`, `tipjar`, `rsvp` and `counter` were run during development only in plain Go with stand-ins for the Gno libraries. Run `./deploy.sh <name> <your g1 address> <key>` (below): it runs `gno test` first and stops if anything fails.
 
 ## Quickest path: `deploy.sh`
 

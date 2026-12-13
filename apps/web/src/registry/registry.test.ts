@@ -117,12 +117,28 @@ describe("reading the gallery", () => {
 
   it("asks the realm for a page and for one app", async () => {
     const readJson = vi.fn(async (_realm: string, fn: string) => (fn === "ListJSON" ? [{ id: 2, name: "B" }, { id: 1, name: "A" }] : null));
-    const client = { readJson } as unknown as GnoClient;
+    const read = vi.fn(async () => [12]);
+    const client = { readJson, read } as unknown as GnoClient;
     const apps = await listApps(client, REALM, 10, 10);
     expect(apps.map((a) => a.name)).toEqual(["B", "A"]);
     expect(readJson).toHaveBeenCalledWith(REALM, "ListJSON", [{ type: "int", text: "10" }, { type: "int", text: "10" }]);
     expect(await fetchApp(client, REALM, 9)).toMatchObject({ ok: false });
     expect(readJson).toHaveBeenLastCalledWith(REALM, "AppJSON", [{ type: "int", text: "9" }]);
+  });
+
+  it("does not ask for a page of an empty gallery, or one past the end", async () => {
+    const readJson = vi.fn(async () => [{ id: 1, name: "A" }]);
+    const empty = { readJson, read: vi.fn(async () => [0]) } as unknown as GnoClient;
+    expect(await listApps(empty, REALM, 0, 10)).toEqual([]);
+    const three = { readJson, read: vi.fn(async () => [3]) } as unknown as GnoClient;
+    expect(await listApps(three, REALM, 3, 10)).toEqual([]);
+    expect(readJson).not.toHaveBeenCalled();
+  });
+
+  it("still reads the list when the count cannot be read", async () => {
+    const readJson = vi.fn(async () => [{ id: 1, name: "A" }]);
+    const client = { readJson, read: vi.fn(async () => { throw new Error("no AppCount"); }) } as unknown as GnoClient;
+    expect((await listApps(client, REALM, 0, 10)).map((a) => a.name)).toEqual(["A"]);
   });
 });
 

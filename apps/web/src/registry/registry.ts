@@ -125,7 +125,22 @@ export function parseFetched(value: unknown): RegistryFetched {
   }
 }
 
+/**
+ * How many apps the gallery holds, or undefined when it cannot be read. Asking first lets an empty gallery
+ * show as empty without a list call, and keeps one odd reply from hiding the whole gallery.
+ */
+async function appCount(client: GnoClient, realmPath: string): Promise<number | undefined> {
+  try {
+    const [n] = await client.read(realmPath, "AppCount");
+    return typeof n === "number" ? n : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function listApps(client: GnoClient, realmPath: string, offset: number, count: number): Promise<RegistryApp[]> {
+  const total = await appCount(client, realmPath);
+  if (total !== undefined && offset >= total) return [];
   const args: GnoArg[] = [coerceArg("int", offset), coerceArg("int", count)];
   return parseSummaries(await client.readJson(realmPath, "ListJSON", args));
 }

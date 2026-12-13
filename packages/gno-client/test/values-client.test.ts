@@ -156,6 +156,14 @@ describe("createGnoClient", () => {
     await expect(node.client.read(REALM, "CampaignJSON", [coerceArg("int", "99")])).rejects.toThrow("panic: unknown campaign");
   });
 
+  it("skips the error banner and stack trace, and keeps what went wrong", async () => {
+    const log = "--= Error =--\nData: unknown message\nMsg: index out of range\nStacktrace:\nat foo.gno:3\n--= /Error =--";
+    const node = fakeNode(() => ({ error: log }));
+    await expect(node.client.read(REALM, "ListJSON")).rejects.toThrow("Data: unknown message Msg: index out of range");
+    const plain = fakeNode(() => ({ error: "--= Error =--\n\n" }));
+    await expect(plain.client.read(REALM, "ListJSON")).rejects.toThrow("The query failed.");
+  });
+
   it("reads numbers and rejects non-JSON text from readJson", async () => {
     const node = fakeNode(() => ({ data: JSON.stringify([prim("32", { V: { "@type": "/gno.StringValue", value: "4" } })]) }));
     expect(await node.client.read(REALM, "CampaignCount")).toEqual([4]);

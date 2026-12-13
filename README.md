@@ -76,7 +76,7 @@ The studio's template gallery expects the realms under the account in `apps/web/
 
 ## Tests
 
-- **Unit tests** (Vitest): 326 across the five packages, run with `pnpm test`.
+- **Unit tests** (Vitest): 329 across the five packages, run with `pnpm test`.
 - **Browser tests** (Playwright): 30, run with `pnpm e2e`. They run the real app against a fake node, wallet and AI service, covering the ghost preview, apply and undo, share and embed, a Contribute call through the wallet, the Adena network check, and phone layout, collapsing panels, the Problems log with fix sessions, and reading a realm's source before signing, and the app gallery (browse, open a copy, publish, fork, like, unpublish).
 - **CI** runs type checks, unit tests, the build and the browser tests on every push (`.github/workflows/ci.yml`).
 

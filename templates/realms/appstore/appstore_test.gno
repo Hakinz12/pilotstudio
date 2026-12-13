@@ -178,6 +178,16 @@ func TestPagesAreNewestFirst(cur realm, t *testing.T) {
 	uassert.Equal(t, 5, strings.Count(ListJSON(-3, 99), `"id":`), "odd arguments are clamped, not errors")
 }
 
+func TestAnEmptyGalleryReadsAsEmpty(cur realm, t *testing.T) {
+	reset()
+	uassert.Equal(t, "[]", LatestJSON())
+	uassert.Equal(t, "[]", ListJSON(0, 5))
+	uassert.Equal(t, "[]", OwnerJSON(string(alice)))
+	uassert.Equal(t, "null", AppJSON(1))
+	uassert.Equal(t, 0, AppCount())
+	uassert.True(t, strings.Contains(Render(""), "Nothing here yet"))
+}
+
 func TestIdsSortAsNumbers(cur realm, t *testing.T) {
 	uassert.Equal(t, "0000000007", padID(7))
 	uassert.True(t, padID(9) < padID(10), "9 sorts before 10 as text")
