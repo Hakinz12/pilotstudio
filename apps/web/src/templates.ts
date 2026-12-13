@@ -45,5 +45,6 @@ export const TEMPLATES: Template[] = [
   realmTemplate("auction", "Auction", "Sell something to the highest bidder. Outbid bidders are refunded, late bids extend the clock."),
   realmTemplate("escrow", "Escrow marketplace", "Buyer's GNOT is held until delivery is confirmed. Timeouts protect both sides. No arbiter."),
   realmTemplate("site", "Website", "A small site that lives on chain: you write the pages, anyone reads them. Only the owner can edit."),
+  realmTemplate("appstore", "App gallery", "The on-chain gallery PilotStudio publishes to: publish an app, fork one, like one. Browse it in the Studio too."),
   realmTemplate("dao", "DAO treasury", "Fund a shared treasury, propose grants, vote by weight, and pay out what passes."),
 ];

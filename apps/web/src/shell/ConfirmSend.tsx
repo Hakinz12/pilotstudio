@@ -5,12 +5,14 @@ import { rememberRealm, type CallSummary } from "../safety";
 
 interface Props {
   summary: CallSummary;
+  /** Something the chain does besides what the call sends, such as locking a storage deposit. */
+  extra?: string;
   onConfirm(): void;
   onCancel(): void;
 }
 
 /** Shown before every transaction, so the person sees exactly what Adena is about to be asked to sign. */
-export function ConfirmSend({ summary, onConfirm, onCancel }: Props) {
+export function ConfirmSend({ summary, extra, onConfirm, onCancel }: Props) {
   const [trust, setTrust] = useState(false);
   const [reading, setReading] = useState(false);
 
@@ -46,10 +48,11 @@ export function ConfirmSend({ summary, onConfirm, onCancel }: Props) {
             <dt className="muted inline">Sends: </dt>
             <dd className="inline font-semibold">{summary.sendUgnot > 0n ? `${formatGnot(summary.sendUgnot)} GNOT` : "no funds"}</dd>
           </div>
+          {extra && <div className="muted">{extra}</div>}
           {summary.args.length > 0 && (
             <div>
               <dt className="muted">Arguments</dt>
-              <dd><ol className="mono list-decimal pl-6 text-xs">{summary.args.map((a, i) => <li key={i} className="break-all">{a === "" ? "(empty)" : a}</li>)}</ol></dd>
+              <dd><ol className="mono list-decimal pl-6 text-xs">{summary.args.map((a, i) => <li key={i} className="break-all">{a === "" ? "(empty)" : a.length > 200 ? `${a.slice(0, 200)}… (${a.length.toLocaleString("en")} characters in all)` : a}</li>)}</ol></dd>
             </div>
           )}
         </dl>

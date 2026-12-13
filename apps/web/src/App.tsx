@@ -1,5 +1,5 @@
 import { compileBlueprint } from "@pilotstudio/runtime";
-import { sortedNodes, validateBlueprint, type Blueprint, type BlueprintDiff } from "@pilotstudio/blueprint";
+import { randomId, sortedNodes, validateBlueprint, type Blueprint, type BlueprintDiff } from "@pilotstudio/blueprint";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Canvas } from "./canvas/Canvas";
 import { Chat, ChatDock } from "./chat/Chat";
@@ -25,6 +25,8 @@ import { blankBlueprint } from "./templates";
 import { typeLabel } from "./canvas/describe";
 import { IconApp, IconChat, IconCode, IconInfo, IconGraph, IconLink, IconMore, Logo } from "./shell/icons";
 import { ProjectsDialog } from "./projects/ProjectsDialog";
+import { RegistryDialog } from "./registry/RegistryDialog";
+import { rememberParent, type Parent } from "./registry/registry";
 import { useProjects } from "./store";
 import { useTheme } from "./theme";
 import { useWallet } from "./wallet";
@@ -66,6 +68,15 @@ export function App() {
   const [focus, setFocus] = useState<{ id: string; seq: number }>();
   const [drawer, setDrawer] = useState(false);
   const [look, setLook] = useState(false);
+  // The app gallery. A link such as /?app=3 (from the realm's own page) opens it on that app.
+  const [registry, setRegistry] = useState<{ tab: "browse" | "publish" | "mine"; focusId?: number } | undefined>(() => {
+    try {
+      const id = Number(new URLSearchParams(window.location.search).get("app"));
+      return Number.isInteger(id) && id > 0 ? { tab: "browse", focusId: id } : undefined;
+    } catch {
+      return undefined;
+    }
+  });
   const [fixRequest, setFixRequest] = useState<{ problem: Problem; seq: number }>();
   const compiled = useMemo(() => compileBlueprint(blueprint), [blueprint]);
   const blueprintErrors = useMemo(() => validateBlueprint(blueprint).errors, [blueprint]);
@@ -89,6 +100,19 @@ export function App() {
     ],
     [stored, blueprintErrors, blueprint],
   );
+
+  useEffect(() => {
+    // Keep the address tidy once the link has been used.
+    if (new URLSearchParams(window.location.search).has("app")) window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+
+  const openCopy = (bp: Blueprint, parent: Parent) => {
+    const copy: Blueprint = { ...bp, id: randomId("bp") };
+    create(copy);
+    rememberParent(copy.id, parent);
+    setRegistry(undefined);
+    setNotice(`Opened "${bp.name}" as your own copy. It stays in this browser until you publish your changes.`);
+  };
 
   const showChat = () => (desktop ? setSize("chatOpen", true) : setView("chat"));
   const showApp = () => (desktop ? setSize("appOpen", true) : setView("app"));
@@ -151,6 +175,8 @@ export function App() {
     { id: "act-open", title: "Open the finished app", group: "Action", keywords: "player launch", run: openApp },
     { id: "act-share", title: "Share and embed…", group: "Action", keywords: "iframe snippet link publish", run: openShare },
     { id: "act-copy", title: "Copy app link", group: "Action", keywords: "share url", run: copyLink },
+    { id: "act-gallery", title: "Browse the app gallery…", group: "Action", keywords: "registry store fork published apps community", run: () => setRegistry({ tab: "browse" }) },
+    { id: "act-publish", title: "Publish this app to the gallery…", group: "Action", keywords: "registry store share on chain fork", run: () => setRegistry({ tab: "publish" }) },
     { id: "act-new", title: "New project…", group: "Action", keywords: "create template", run: () => setProjectsOpen("new") },
     { id: "act-projects", title: "Switch project…", group: "Action", keywords: "open my projects", run: () => setProjectsOpen("mine") },
     { id: "act-import", title: "Import a realm…", group: "Action", keywords: "gno.land path", run: () => setImporting({}) },
@@ -214,6 +240,7 @@ export function App() {
             <button className="btn-quiet !border-transparent !px-2" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={redo}>↷</button>
           </div>
           <button className="btn-quiet hidden md:inline-flex" onClick={() => setPalette(true)} aria-label="Open command palette" title="Command palette (Ctrl+K)">Search <span className="chip mono ml-1">Ctrl K</span></button>
+          <button className="btn-quiet hidden lg:inline-flex" onClick={() => setRegistry({ tab: "browse" })} title="Apps published on the Gno chain">Gallery</button>
           <button className="btn-quiet hidden lg:inline-flex" onClick={openShare}>{copied ? "Link copied" : "Share"}</button>
           {walletLabel ? (
             <span className="chip mono hidden sm:inline-flex" title="Connected wallet"><span className="dot dot-ok" />{walletLabel}</span>
@@ -229,6 +256,7 @@ export function App() {
                 <button role="menuitem" className="tree-row" onClick={() => setProjectsOpen("mine")}>Projects…</button>
                 <button role="menuitem" className="tree-row" disabled={!compiled.ok} onClick={openApp}>Open app</button>
                 <button role="menuitem" className="tree-row" onClick={() => setImporting({})}>Import realm</button>
+                <button role="menuitem" className="tree-row" onClick={() => setRegistry({ tab: "browse" })}>App gallery…</button>
                 <button role="menuitem" className="tree-row lg:hidden" onClick={openShare}>Share and embed…</button>
                 <button role="menuitem" className="tree-row sm:hidden" onClick={() => void wallet.connect()}>{walletLabel ?? "Connect Adena"}</button>
                 <button role="menuitem" className="tree-row" onClick={() => setWelcome(true)}>Welcome tour</button>
@@ -249,6 +277,7 @@ export function App() {
       )}
       {look && <LookPopover blueprint={blueprint} onChange={setBlueprint} onClose={() => setLook(false)} />}
       {share && <ShareDialog name={blueprint.name} url={share.url} onClose={() => setShare(undefined)} />}
+      {registry && <RegistryDialog blueprint={blueprint} wallet={wallet} tab={registry.tab} {...(registry.focusId !== undefined ? { focusId: registry.focusId } : {})} onOpenCopy={openCopy} onClose={() => setRegistry(undefined)} />}
       {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}
       {welcome && (
         <Welcome

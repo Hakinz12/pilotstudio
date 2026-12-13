@@ -19,6 +19,9 @@ func Contribute(cur realm, id int) {
 func CampaignCount() int { return 2 }
 `;
 
+const SOMEONE = "g1dmt3sa5ucvecxuhf3j6ne5r0e3z4x7h6c03xc0";
+const app = (id: number, name: string, owner: string, extra: Record<string, unknown> = {}) => ({ id, owner, name, description: `${name} for the tavern`, realmPath: "gno.land/r/g1ftlysm769gg8zzda6egdq3jr8n9jmkkdgwqmyw/tipjar", forkOf: 0, forks: 0, likes: 0, version: 1, size: 4200, updated: 1, ...extra });
+
 /** What the Onyx node answers to a JSON read: one string value holding the JSON text. */
 const readReply = (payload: unknown) => JSON.stringify([{ T: { "@type": "/gno.PrimitiveType", value: "16" }, V: { "@type": "/gno.StringValue", value: JSON.stringify(payload) } }]);
 
@@ -27,11 +30,17 @@ export interface Fakes {
   wallet: { network: string; calls: unknown[] };
   /** How many times the AI endpoint was called. */
   ai: { calls: number };
+  /** The apps the fake app gallery holds, and the text its AppJSON hands out (a tests sets it to a real app). */
+  gallery: { apps: Record<string, unknown>[]; blueprint: string };
 }
 
 export const test = base.extend<{ fakes: Fakes }>({
   fakes: [async ({ context }, use) => {
-    const fakes: Fakes = { wallet: { network: "onyx-1", calls: [] }, ai: { calls: 0 } };
+    const fakes: Fakes = {
+      wallet: { network: "onyx-1", calls: [] },
+      ai: { calls: 0 },
+      gallery: { apps: [app(2, "Tavern tips", SOMEONE, { likes: 3, forkOf: 1 }), app(1, "Crowdfund", OWNER, { forks: 1 })], blueprint: "{}" },
+    };
     await context.route("**/rpc", async (route) => {
       const body = JSON.parse(route.request().postData() ?? "{}") as { id?: number; params?: { path?: string; data?: string } };
       // The query names the function being read, e.g. "...crowdfund.CampaignJSON(1)".
@@ -41,6 +50,19 @@ export const test = base.extend<{ fakes: Fakes }>({
         const reply = Buffer.from(text).toString("base64");
         await route.fulfill({ json: { jsonrpc: "2.0", id: body.id, result: { response: { ResponseBase: { Data: reply } } } } });
         return;
+      }
+      const reply = async (payload: unknown) => {
+        const data = Buffer.from(readReply(payload)).toString("base64");
+        await route.fulfill({ json: { jsonrpc: "2.0", id: body.id, result: { response: { ResponseBase: { Data: data } } } } });
+      };
+      const list = /\.ListJSON\((\d+),\s*(\d+)\)/.exec(query);
+      if (list) return reply(fakes.gallery.apps.slice(Number(list[1]), Number(list[1]) + Number(list[2])));
+      const mine = /\.OwnerJSON\("([^"]*)"\)/.exec(query);
+      if (mine) return reply(fakes.gallery.apps.filter((a) => a["owner"] === mine[1]));
+      const full = /\.AppJSON\((\d+)\)/.exec(query);
+      if (full) {
+        const found = fakes.gallery.apps.find((a) => a["id"] === Number(full[1]));
+        return reply(found ? { ...found, blueprint: fakes.gallery.blueprint } : null);
       }
       const one = /CampaignJSON\((\d+)\)/.exec(query);
       const payload = one ? CAMPAIGNS.find((c) => c.id === Number(one[1])) ?? null : CAMPAIGNS;

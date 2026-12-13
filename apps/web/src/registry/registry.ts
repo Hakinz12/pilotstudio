@@ -1,0 +1,201 @@
+import { buildCallTx, coerceArg, formatGnot, type CallTx, type GnoArg, type GnoClient } from "@pilotstudio/gno-client";
+import { parseBlueprint, serializeBlueprint, validateBlueprint, type Blueprint } from "@pilotstudio/blueprint";
+
+/*
+ * The app gallery. Apps are published to the `appstore` realm (templates/realms/appstore) as compact
+ * Blueprint JSON, and listed, read and forked from there. Nothing here is stored by PilotStudio.
+ */
+
+/** Same limits as the realm, in bytes. */
+export const MAX_APP_BYTES = 16_000;
+export const MAX_NAME_BYTES = 60;
+export const MAX_TAGLINE_BYTES = 140;
+/** What the chain charges to keep data: 100 ugnot per byte, locked as a deposit. */
+export const DEPOSIT_UGNOT_PER_BYTE = 100n;
+export const PAGE_SIZE = 10;
+/** Writing 16 KB is heavier than the usual call, so ask for more gas (fee at the usual 1 ugnot per 1,000 gas). */
+const PUBLISH_GAS_WANTED = 30_000_000;
+const PUBLISH_GAS_FEE = 30_000;
+
+const bytes = (s: string): number => new TextEncoder().encode(s).length;
+const CONTROL = /[\u0000-\u001f\u007f]/;
+
+export interface RegistryApp {
+  id: number;
+  owner: string;
+  name: string;
+  description: string;
+  realmPath: string;
+  forkOf: number;
+  forks: number;
+  likes: number;
+  version: number;
+  /** Size of the stored app in bytes. */
+  size: number;
+  updated: number;
+}
+
+/** The app as stored: compact JSON, in a stable key order so the same app always gives the same text. */
+export function compactJson(blueprint: Blueprint): string {
+  return JSON.stringify(JSON.parse(serializeBlueprint(blueprint)));
+}
+
+/** The first realm the app talks to, or "" when it has none. The gallery shows it. */
+export function realmPathOf(blueprint: Blueprint): string {
+  for (const node of Object.values(blueprint.nodes)) {
+    const path = (node.props as Record<string, unknown>)["realmPath"];
+    if (typeof path === "string" && /^gno\.land\/r\/[A-Za-z0-9_./-]{1,89}$/.test(path)) return path;
+  }
+  return "";
+}
+
+export interface PublishFields {
+  name: string;
+  tagline: string;
+}
+
+/** Everything that would make the realm refuse this app, in plain words. Empty when it can be published. */
+export function publishProblems(blueprint: Blueprint, fields: PublishFields): string[] {
+  const problems: string[] = [];
+  const errors = validateBlueprint(blueprint).errors;
+  if (errors.length > 0) problems.push(`The app has ${errors.length} problem${errors.length === 1 ? "" : "s"}. Fix them first so others get a working app.`);
+  const name = fields.name.trim();
+  if (!name) problems.push("Give the app a name.");
+  else if (bytes(name) > MAX_NAME_BYTES || CONTROL.test(name)) problems.push(`The name can be up to ${MAX_NAME_BYTES} characters, on one line.`);
+  const tagline = fields.tagline.trim();
+  if (bytes(tagline) > MAX_TAGLINE_BYTES || CONTROL.test(tagline)) problems.push(`The tagline can be up to ${MAX_TAGLINE_BYTES} characters, on one line.`);
+  const json = compactJson(blueprint);
+  if (bytes(json) > MAX_APP_BYTES) problems.push(`The app is ${bytes(json).toLocaleString("en")} bytes; the gallery takes at most ${MAX_APP_BYTES.toLocaleString("en")}. Remove some pages or text.`);
+  if (CONTROL.test(json)) problems.push("The app contains a control character, which the gallery does not accept. Remove it from the text.");
+  return problems;
+}
+
+/** The storage deposit the chain will lock for this app, in ugnot (an estimate: the app plus its name and tagline). */
+export function estimateDepositUgnot(blueprint: Blueprint, fields: PublishFields): bigint {
+  return BigInt(bytes(compactJson(blueprint)) + bytes(fields.name.trim()) + bytes(fields.tagline.trim())) * DEPOSIT_UGNOT_PER_BYTE;
+}
+
+export const formatDeposit = (ugnot: bigint): string => {
+  const text = formatGnot(ugnot);
+  return text.includes(".") ? text.replace(/(\.\d{1,2})\d*$/, "$1") : text;
+};
+
+// ---- reading ------------------------------------------------------------------------------------
+
+const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+const str = (v: unknown): string => (typeof v === "string" ? v : "");
+
+function toSummary(raw: unknown): RegistryApp | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const o = raw as Record<string, unknown>;
+  const id = num(o["id"]);
+  if (id < 1) return undefined;
+  return {
+    id,
+    owner: str(o["owner"]),
+    name: str(o["name"]),
+    description: str(o["description"]),
+    realmPath: str(o["realmPath"]),
+    forkOf: num(o["forkOf"]),
+    forks: num(o["forks"]),
+    likes: num(o["likes"]),
+    version: num(o["version"]),
+    size: num(o["size"]),
+    updated: num(o["updated"]),
+  };
+}
+
+/** Reads a JSON array of app summaries from the realm, skipping anything that is not one. */
+export function parseSummaries(value: unknown): RegistryApp[] {
+  return Array.isArray(value) ? value.flatMap((item) => toSummary(item) ?? []) : [];
+}
+
+export type RegistryFetched = { ok: true; app: RegistryApp; blueprint: Blueprint } | { ok: false; message: string };
+
+/** Reads one app with its blueprint. The blueprint is checked in full here: the realm only checks its shape. */
+export function parseFetched(value: unknown): RegistryFetched {
+  const summary = toSummary(value);
+  if (!summary) return { ok: false, message: "That app is not in the gallery. Its publisher may have removed it." };
+  const text = (value as Record<string, unknown>)["blueprint"];
+  if (typeof text !== "string") return { ok: false, message: "The gallery returned this app without its contents." };
+  try {
+    return { ok: true, app: summary, blueprint: parseBlueprint(JSON.parse(text)) };
+  } catch {
+    return { ok: false, message: "This app's stored contents are not a valid PilotStudio app, so it cannot be opened." };
+  }
+}
+
+export async function listApps(client: GnoClient, realmPath: string, offset: number, count: number): Promise<RegistryApp[]> {
+  const args: GnoArg[] = [coerceArg("int", offset), coerceArg("int", count)];
+  return parseSummaries(await client.readJson(realmPath, "ListJSON", args));
+}
+
+export async function ownerApps(client: GnoClient, realmPath: string, owner: string): Promise<RegistryApp[]> {
+  return parseSummaries(await client.readJson(realmPath, "OwnerJSON", [coerceArg("string", owner)]));
+}
+
+export async function fetchApp(client: GnoClient, realmPath: string, id: number): Promise<RegistryFetched> {
+  return parseFetched(await client.readJson(realmPath, "AppJSON", [coerceArg("int", id)]));
+}
+
+// ---- writing ------------------------------------------------------------------------------------
+
+interface Base {
+  caller: string;
+  realmPath: string;
+}
+
+const call = (base: Base, functionName: string, args: GnoArg[], heavy = false): CallTx =>
+  buildCallTx({ caller: base.caller, realmPath: base.realmPath, functionName, args, ...(heavy ? { gasFee: PUBLISH_GAS_FEE, gasWanted: PUBLISH_GAS_WANTED } : {}) });
+
+export function publishTx(base: Base, blueprint: Blueprint, fields: PublishFields): CallTx {
+  return call(base, "Publish", [coerceArg("string", fields.name.trim()), coerceArg("string", fields.tagline.trim()), coerceArg("string", realmPathOf(blueprint)), coerceArg("string", compactJson(blueprint))], true);
+}
+
+export function forkTx(base: Base, parentId: number, blueprint: Blueprint, fields: PublishFields): CallTx {
+  return call(base, "Fork", [coerceArg("int", parentId), coerceArg("string", fields.name.trim()), coerceArg("string", fields.tagline.trim()), coerceArg("string", compactJson(blueprint))], true);
+}
+
+export function updateTx(base: Base, id: number, blueprint: Blueprint, fields: PublishFields): CallTx {
+  return call(base, "Update", [coerceArg("int", id), coerceArg("string", fields.name.trim()), coerceArg("string", fields.tagline.trim()), coerceArg("string", compactJson(blueprint))], true);
+}
+
+export const unpublishTx = (base: Base, id: number): CallTx => call(base, "Unpublish", [coerceArg("int", id)]);
+export const likeTx = (base: Base, id: number): CallTx => call(base, "Like", [coerceArg("int", id)]);
+
+// ---- where an app came from -----------------------------------------------------------------------
+
+const PARENTS_KEY = "pilotstudio.registryParents.v1";
+export interface Parent {
+  id: number;
+  name: string;
+}
+
+function readParents(): Record<string, Parent> {
+  try {
+    const raw: unknown = JSON.parse(globalThis.localStorage?.getItem(PARENTS_KEY) ?? "{}");
+    return typeof raw === "object" && raw !== null && !Array.isArray(raw) ? (raw as Record<string, Parent>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** The gallery app a project was opened from, so publishing it again can be a fork that links back. */
+export function parentOf(projectId: string): Parent | undefined {
+  const p = readParents()[projectId];
+  return p && typeof p.id === "number" && typeof p.name === "string" ? p : undefined;
+}
+
+export function rememberParent(projectId: string, parent: Parent): void {
+  try {
+    const all = readParents();
+    all[projectId] = parent;
+    const keep = Object.fromEntries(Object.entries(all).slice(-100));
+    globalThis.localStorage?.setItem(PARENTS_KEY, JSON.stringify(keep));
+  } catch {
+    // Without storage the link back is simply not kept.
+  }
+}
+
+/** The address of the realm page for an app, on the explorer. */
+export const appPageUrl = (explorerBase: string, realmPath: string, id: number): string => `${explorerBase}${realmPath.replace(/^gno\.land/, "")}:app/${id}`;

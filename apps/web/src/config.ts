@@ -14,6 +14,8 @@ export const CALL_GAS_FEE_UGNOT = 10_000;
 export const TEMPLATE_REALM_OWNER = "g1ftlysm769gg8zzda6egdq3jr8n9jmkkdgwqmyw";
 export const templateRealmPath = (name: string): string => `gno.land/r/${TEMPLATE_REALM_OWNER}/${name}`;
 export const GUESTBOOK_REALM_PATH = templateRealmPath("guestbook");
+/** The on-chain gallery the Studio publishes apps to and browses (templates/realms/appstore). */
+export const APPSTORE_REALM_PATH = templateRealmPath("appstore");
 
 /** The chain the studio's apps talk to, and how Adena should reach it. */
 export const ONYX_CHAIN_ID = "onyx-1";
@@ -32,6 +34,7 @@ export const TEMPLATE_PAYABLE: Readonly<Record<string, readonly string[]>> = {
   poll: [],
   rsvp: [],
   site: [],
+  appstore: [],
 };
 
 /** The payable functions of one of the project's own realms, or undefined for any other realm. */

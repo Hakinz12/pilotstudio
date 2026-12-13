@@ -25,7 +25,7 @@ export const FUNCTION_NAME = /^[A-Z][A-Za-z0-9_]*$/;
 /** bech32 character set, 40 characters in total. The checksum is verified by the chain, not here. */
 export const ADDRESS = /^g1[023456789acdefghjklmnpqrstuvwxyz]{38}$/;
 
-export const MAX_STRING_ARG = 10_000;
+export const MAX_STRING_ARG = 20_000;
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 const INT64_MIN = -(2n ** 63n);
 const INT64_MAX = 2n ** 63n - 1n;

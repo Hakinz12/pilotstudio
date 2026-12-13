@@ -24,6 +24,7 @@
 |---|---|
 | **One shared model** | AI chat, the graph and the JSON editor all edit one *Application Blueprint*. Nothing is a copy, so they never disagree. |
 | **AI that proposes, never applies** | The assistant returns a validated patch. You review it as a diff on the graph and accept or reject it. A patch that would break the app is rejected before you see it. |
+| **App gallery on chain** | **Gallery** lists apps published to the `appstore` realm on Gno. Open one as your own copy, publish yours (an app is plain JSON stored in the realm), publish an edited copy as a *fork* that links back to its parent, like an app, update or remove your own. The realm indexes apps with `avl` trees, emits an event for every change, and has its own gnoweb gallery page that links back into the Studio. Nothing is stored by PilotStudio. |
 | **Safe sending** | Every transaction shows a confirmation first: the realm, function, arguments and exact GNOT. A realm PilotStudio didn't publish gets a warning. Adena is switched to the Onyx testnet before sending. PilotStudio never holds keys. |
 | **Verify before you sign** | Gno realms are open source, so the confirmation has a **Read this realm's code** button. It fetches the realm's real source from the chain (`vm/qfile`), not from PilotStudio, and highlights the function you are about to call. The Explain tab has the same button for every function the app uses. |
 | **Realm tab (AI writes realms)** | Describe a realm in plain language. The AI drafts the code and tests from a tested reference, static checks flag wrong imports, old APIs, missing pieces and anything that moves GNOT, and you download one script that runs `gno test` and deploys only if it passes. Then import the realm to build an app for it. |
@@ -56,7 +57,7 @@
 | `packages/runtime` | Turns a Blueprint into a running app model (pages, forms, actions) and evaluates conditions as data. |
 | `packages/assistant` | Provider-agnostic assistant (OpenAI-compatible APIs and Gemini), including the realm writer and its static checks. Server-side only; it holds the API key. |
 | `apps/web` | The studio, the finished-app page and the `/api/assistant` and `/api/realm` endpoints (Vite, React, Tailwind). |
-| `templates/realms` | Gno realms: `counter`, `crowdfund`, `guestbook`, `poll`, `tipjar`, `rsvp`, `bounty`, `auction`, `escrow`, `dao`, `site`, each with tests and a `deploy.sh`. |
+| `templates/realms` | Gno realms: `counter`, `crowdfund`, `guestbook`, `poll`, `tipjar`, `rsvp`, `bounty`, `auction`, `escrow`, `dao`, `site`, `appstore`, each with tests and a `deploy.sh`. |
 
 Design choices worth knowing about:
 
@@ -69,14 +70,14 @@ Design choices worth knowing about:
 
 `templates/realms/crowdfund` is an all-or-nothing crowdfunding realm in native GNOT: create a campaign, contribute, the owner withdraws if the goal is met after the deadline, contributors refund if it is missed. It passes 7 tests under `gno test`, and is clean under `gno fmt` and `gno lint`.
 
-The `guestbook`, `poll`, `tipjar` and `rsvp` realms, and the more complex `bounty`, `auction`, `escrow` (no arbiter), `dao` and `site` (an owner-edited Markdown website) realms, use the same patterns and ship with tests. `bounty`, `auction`, `escrow` and `dao` were tested with `gno test` as part of deploying them to Onyx (`deploy.sh` runs the tests first and stops if they fail); `site` is deployed the same way.
+The `guestbook`, `poll`, `tipjar` and `rsvp` realms, and the more complex `bounty`, `auction`, `escrow` (no arbiter), `dao` and `site` (an owner-edited Markdown website) realms, use the same patterns and ship with tests. `appstore` (the on-chain app gallery) is the most Gno-specific: `avl` trees with zero-padded keys and owner-prefixed keys for range scans, `chain.Emit` events, `cur realm` caller checks, and a `Render` page that gnoweb shows by itself. `bounty`, `auction`, `escrow` and `dao` were tested with `gno test` as part of deploying them to Onyx (`deploy.sh` runs the tests first and stops if they fail); `site` is deployed the same way.
 
 The studio's template gallery expects the realms under the account in `apps/web/src/config.ts` (`TEMPLATE_REALM_OWNER`). Deploy them under that account, or change that value to your own address.
 
 ## Tests
 
-- **Unit tests** (Vitest): 310 across the five packages, run with `pnpm test`.
-- **Browser tests** (Playwright): 23, run with `pnpm e2e`. They run the real app against a fake node, wallet and AI service, covering the ghost preview, apply and undo, share and embed, a Contribute call through the wallet, the Adena network check, and phone layout, collapsing panels, the Problems log with fix sessions, and reading a realm's source before signing.
+- **Unit tests** (Vitest): 326 across the five packages, run with `pnpm test`.
+- **Browser tests** (Playwright): 30, run with `pnpm e2e`. They run the real app against a fake node, wallet and AI service, covering the ghost preview, apply and undo, share and embed, a Contribute call through the wallet, the Adena network check, and phone layout, collapsing panels, the Problems log with fix sessions, and reading a realm's source before signing, and the app gallery (browse, open a copy, publish, fork, like, unpublish).
 - **CI** runs type checks, unit tests, the build and the browser tests on every push (`.github/workflows/ci.yml`).
 
 The browser tests use fakes. They do not replace trying the live app with a real wallet.

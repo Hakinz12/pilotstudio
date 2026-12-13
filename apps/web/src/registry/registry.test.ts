@@ -1,0 +1,172 @@
+import { createCrowdfundBlueprint, serializeBlueprint } from "@pilotstudio/blueprint";
+import type { GnoClient } from "@pilotstudio/gno-client";
+import { describe, expect, it, vi } from "vitest";
+import {
+  MAX_APP_BYTES,
+  appPageUrl,
+  compactJson,
+  estimateDepositUgnot,
+  fetchApp,
+  forkTx,
+  formatDeposit,
+  likeTx,
+  listApps,
+  parentOf,
+  parseFetched,
+  parseSummaries,
+  publishProblems,
+  publishTx,
+  realmPathOf,
+  rememberParent,
+  unpublishTx,
+  updateTx,
+} from "./registry";
+
+const REALM = "gno.land/r/g1ftlysm769gg8zzda6egdq3jr8n9jmkkdgwqmyw/appstore";
+const CALLER = "g1ftlysm769gg8zzda6egdq3jr8n9jmkkdgwqmyw";
+const base = { caller: CALLER, realmPath: REALM };
+// Generated ids are random, so build the example once and reuse it.
+const example = createCrowdfundBlueprint({ realmPath: "gno.land/r/g1ftlysm769gg8zzda6egdq3jr8n9jmkkdgwqmyw/crowdfund", name: "Crowdfund" });
+const bp = () => structuredClone(example);
+
+describe("what gets stored", () => {
+  it("is compact, one line, and the same app as the pretty version", () => {
+    const text = compactJson(bp());
+    expect(text).not.toContain("\n");
+    expect(JSON.parse(text)).toEqual(JSON.parse(serializeBlueprint(bp())));
+    expect(new TextEncoder().encode(text).length).toBeLessThan(MAX_APP_BYTES);
+  });
+
+  it("finds the realm the app talks to", () => {
+    expect(realmPathOf(bp())).toBe("gno.land/r/g1ftlysm769gg8zzda6egdq3jr8n9jmkkdgwqmyw/crowdfund");
+  });
+});
+
+describe("publishProblems", () => {
+  it("accepts the example app", () => {
+    expect(publishProblems(bp(), { name: "Crowdfund", tagline: "Raise GNOT" })).toEqual([]);
+  });
+
+  it("explains each reason the realm would refuse", () => {
+    expect(publishProblems(bp(), { name: "  ", tagline: "" }).join(" ")).toMatch(/name/i);
+    expect(publishProblems(bp(), { name: "x".repeat(61), tagline: "" }).join(" ")).toMatch(/60/);
+    expect(publishProblems(bp(), { name: "ok", tagline: "t".repeat(141) }).join(" ")).toMatch(/140/);
+    expect(publishProblems(bp(), { name: "a\nb", tagline: "" }).join(" ")).toMatch(/one line/);
+  });
+
+  it("counts bytes, not letters, because the realm does", () => {
+    // 31 two-byte characters is 62 bytes: over the 60-byte limit although it is only 31 letters.
+    expect(publishProblems(bp(), { name: "é".repeat(31), tagline: "" }).join(" ")).toMatch(/60/);
+    expect(publishProblems(bp(), { name: "é".repeat(30), tagline: "" })).toEqual([]);
+  });
+
+  it("refuses an app that is too big", () => {
+    const big = bp();
+    const first = Object.values(big.nodes)[0]!;
+    (first as { name: string }).name = "n";
+    const stuffed = { ...big, name: "x".repeat(80) };
+    // Stuff the description of the Application node until the stored text passes 16,000 bytes.
+    for (const node of Object.values(stuffed.nodes)) {
+      const props = node.props as Record<string, unknown>;
+      if (node.type === "application") props["tagline"] = "y".repeat(17_000);
+    }
+    const problems = publishProblems(stuffed, { name: "Big", tagline: "" });
+    expect(problems.join(" ")).toMatch(/16,000/);
+  });
+});
+
+describe("the deposit", () => {
+  it("is 100 ugnot per stored byte, counting the name and tagline", () => {
+    const text = compactJson(bp());
+    const bytes = new TextEncoder().encode(text).length + "Crowdfund".length + "Raise".length;
+    expect(estimateDepositUgnot(bp(), { name: "Crowdfund", tagline: "Raise" })).toBe(BigInt(bytes) * 100n);
+  });
+
+  it("is shown with at most two decimals", () => {
+    expect(formatDeposit(912_345n)).toBe("0.91");
+    expect(formatDeposit(1_000_000n)).toBe("1");
+  });
+});
+
+describe("reading the gallery", () => {
+  it("keeps well-formed summaries and drops the rest", () => {
+    const list = parseSummaries([
+      { id: 3, owner: "g1a", name: "Tip jar", description: "Tips", realmPath: "gno.land/r/x/tipjar", forkOf: 1, forks: 2, likes: 5, version: 2, size: 4000, updated: 99 },
+      { id: 0, name: "bad id" },
+      "nope",
+      null,
+      { id: 4 },
+    ]);
+    expect(list.map((a) => a.id)).toEqual([3, 4]);
+    expect(list[0]).toMatchObject({ name: "Tip jar", forkOf: 1, likes: 5, size: 4000 });
+    expect(list[1]).toMatchObject({ name: "", likes: 0 });
+    expect(parseSummaries({ not: "an array" })).toEqual([]);
+  });
+
+  it("opens an app only if its contents are a valid app", () => {
+    const summary = { id: 1, owner: "g1a", name: "Crowdfund", description: "", realmPath: "", forkOf: 0, forks: 0, likes: 0, version: 1, size: 10, updated: 1 };
+    const good = parseFetched({ ...summary, blueprint: compactJson(bp()) });
+    expect(good.ok).toBe(true);
+    if (good.ok) expect(good.blueprint.name).toBe("Crowdfund");
+
+    expect(parseFetched({ ...summary, blueprint: "{}" }).ok).toBe(false);
+    expect(parseFetched({ ...summary, blueprint: "not json" }).ok).toBe(false);
+    expect(parseFetched({ ...summary }).ok).toBe(false);
+    expect(parseFetched(null)).toMatchObject({ ok: false, message: expect.stringMatching(/removed/) });
+  });
+
+  it("asks the realm for a page and for one app", async () => {
+    const readJson = vi.fn(async (_realm: string, fn: string) => (fn === "ListJSON" ? [{ id: 2, name: "B" }, { id: 1, name: "A" }] : null));
+    const client = { readJson } as unknown as GnoClient;
+    const apps = await listApps(client, REALM, 10, 10);
+    expect(apps.map((a) => a.name)).toEqual(["B", "A"]);
+    expect(readJson).toHaveBeenCalledWith(REALM, "ListJSON", [{ type: "int", text: "10" }, { type: "int", text: "10" }]);
+    expect(await fetchApp(client, REALM, 9)).toMatchObject({ ok: false });
+    expect(readJson).toHaveBeenLastCalledWith(REALM, "AppJSON", [{ type: "int", text: "9" }]);
+  });
+});
+
+describe("the transactions", () => {
+  const fields = { name: " My app ", tagline: " fast " };
+
+  it("publishes with the name, tagline, realm and app, and asks for extra gas", () => {
+    const tx = publishTx(base, bp(), fields);
+    const { value } = tx.messages[0];
+    expect(value).toMatchObject({ caller: CALLER, pkg_path: REALM, func: "Publish", send: "" });
+    expect(value.args.slice(0, 3)).toEqual(["My app", "fast", "gno.land/r/g1ftlysm769gg8zzda6egdq3jr8n9jmkkdgwqmyw/crowdfund"]);
+    expect(JSON.parse(value.args[3]!)).toEqual(JSON.parse(serializeBlueprint(bp())));
+    expect(tx.gasWanted).toBe(30_000_000);
+    expect(tx.gasFee).toBe(30_000);
+  });
+
+  it("forks, updates, unpublishes and likes with the arguments the realm expects", () => {
+    expect(forkTx(base, 7, bp(), fields).messages[0].value.args.slice(0, 3)).toEqual(["7", "My app", "fast"]);
+    expect(updateTx(base, 7, bp(), fields).messages[0].value).toMatchObject({ func: "Update" });
+    expect(unpublishTx(base, 7).messages[0].value).toMatchObject({ func: "Unpublish", args: ["7"] });
+    expect(likeTx(base, 7).messages[0].value).toMatchObject({ func: "Like", args: ["7"] });
+    expect(likeTx(base, 7).gasWanted).toBeLessThan(publishTx(base, bp(), fields).gasWanted);
+  });
+});
+
+describe("where an app came from", () => {
+  it("remembers the gallery app a project was opened from", () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) });
+    expect(parentOf("bp_1")).toBeUndefined();
+    rememberParent("bp_1", { id: 3, name: "Tip jar" });
+    expect(parentOf("bp_1")).toEqual({ id: 3, name: "Tip jar" });
+    expect(parentOf("bp_2")).toBeUndefined();
+    vi.unstubAllGlobals();
+  });
+
+  it("does not break when storage is unavailable", () => {
+    vi.stubGlobal("localStorage", { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } });
+    expect(parentOf("bp_1")).toBeUndefined();
+    expect(() => rememberParent("bp_1", { id: 1, name: "x" })).not.toThrow();
+    vi.unstubAllGlobals();
+  });
+});
+
+it("links to an app's own page on the explorer", () => {
+  expect(appPageUrl("https://onyx.testnets.gno.land", REALM, 4)).toBe(`https://onyx.testnets.gno.land/r/g1ftlysm769gg8zzda6egdq3jr8n9jmkkdgwqmyw/appstore:app/4`);
+});

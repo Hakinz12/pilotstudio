@@ -57,7 +57,7 @@ describe("coerceArg", () => {
     expect(() => coerceArg("address", ADDR.replace("g1", "cosmos1"))).toThrow(ArgError);
     expect(() => coerceArg("string", 5)).toThrow(ArgError);
     expect(() => coerceArg("string", "a\u0000b")).toThrow(ArgError);
-    expect(() => coerceArg("string", "x".repeat(10_001))).toThrow(ArgError);
+    expect(() => coerceArg("string", "x".repeat(20_001))).toThrow(ArgError);
     expect(() => coerceArg("string", "bad \ud800 surrogate")).toThrow(ArgError);
     expect(ADDRESS.test(ADDR)).toBe(true);
   });

@@ -42,13 +42,13 @@ Then ask once more, for example "Add a page that only shows funded campaigns". S
 Wait for "Contribute succeeded" and show the transaction hash. If you have time, open the transaction on an Onyx explorer.
 **Only show this if it really works.** If the transaction fails, say what happened and show the plain-language error. Don't fake it.
 
-### 2:25 to 2:45. Share it, make it yours, bring your own realm
-**On screen:** back in the studio. Click an Application node and change the colour, logo and tagline. Click **Share** and show the link and the embed snippet. Press **Ctrl+K**, choose **Import a realm**, paste a realm path.
-**Say:** "I can brand the finished app, share it with a link, or embed it in any page. And it works with any public realm: paste a path and PilotStudio builds the pages and forms for it."
+### 2:25 to 2:50. Share it, the gallery on chain, bring your own realm
+**On screen:** back in the studio. Click **Share** and show the link and the embed snippet. Click **Gallery**: the list is read from the chain. Click **Open as my copy** on one app, then **Gallery > Publish this app** and show the size and the storage deposit (stop before signing, or sign if you have GNOT to spare). Press **Ctrl+K**, choose **Import a realm**, paste a realm path.
+**Say:** "I can share the finished app as a link. The gallery is a Gno realm: apps are stored on chain as readable JSON, anyone can open one as their own copy, and a copy you change is published as a fork that links back. And it works with any public realm: paste a path and PilotStudio builds the pages and forms for it."
 
-### 2:45 to 3:00. Proof and honesty
+### 2:50 to 3:00. Proof and honesty
 **On screen:** the GitHub repo and README, then the Actions tab with a green check.
-**Say:** "310 unit tests and 23 browser tests run on every push. I built this with an AI coding assistant, and the README says so. It's a testnet tool: the AI edits the app and drafts realms, and you deploy them yourself after the tests pass. Try it at pilotstudio.vercel.app."
+**Say:** "326 unit tests and 30 browser tests run on every push. I built this with an AI coding assistant, and the README says so. It's a testnet tool: the AI edits the app and drafts realms, and you deploy them yourself after the tests pass. Try it at pilotstudio.vercel.app."
 
 ## Shot list (checklist)
 

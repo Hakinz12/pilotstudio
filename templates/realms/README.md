@@ -14,11 +14,12 @@ Realms that PilotStudio's templates and generators start from. Each one is a sma
 | `auction/` | Timed auction: bids lock GNOT, the previous leader is refunded, a late bid extends the deadline, anyone settles after it ends. | yes |
 | `escrow/` | Escrow marketplace: the buyer's GNOT is held until the buyer confirms; timeouts let the buyer reclaim or the seller claim. No arbiter, so a dispute ends only by the buyer confirming or the seller refunding. | yes |
 | `site/` | A website on chain: the owner writes Markdown pages (the page called `home` is the front page), anyone reads them at `gno.land/r/<owner>/site` and `site:<page>`. Only the owner can edit; `deploy.sh` makes the deployer the owner. | no |
+| `appstore/` | The on-chain gallery for PilotStudio apps. Publish an app (its Blueprint JSON) under your account, fork someone else's with the link kept, like an app once, update or remove your own. Indexed with `avl` trees, emits an event for every change, and `Render` is a ready-made gallery page. Publishing locks a small storage deposit (about 0.1 GNOT per 1,000 characters). | no |
 | `dao/` | Treasury DAO: fund the treasury for voting weight, members propose grants, weighted voting with a half-weight quorum, passed proposals are paid out. Contributions cannot be withdrawn. | yes |
 
 These files target Gno `0.9` as declared in `gnomod.toml`, written against the `chain/mainnet` branch of `gnolang/gno` (the code Onyx follows).
 
-**Status of the tests.** `crowdfund` passes 7 tests under `gno test` (gno v1.8.0) with `gno fmt` and `gno lint` clean. `guestbook`, `poll`, `tipjar`, `rsvp`, `bounty`, `auction`, `escrow` and `dao` use the same patterns and helper code as `crowdfund`, and their business logic has been exercised in plain Go with stand-ins for the Gno libraries, but their `.gno` tests have **not** been run under the real `gno` tool yet. Run `./deploy.sh <name> <your g1 address> <key>` (below): it runs `gno test` first and stops if anything fails. `counter` has not been run either.
+**Status of the tests.** `crowdfund`, `bounty`, `auction`, `escrow`, `dao` and `site` have passed their tests under the real `gno test` (deploy.sh runs them before every deploy). `appstore` is new: its tests are written the same way but have not been run under `gno test` yet. `guestbook`, `poll`, `tipjar`, `rsvp` and `counter` were run during development only in plain Go with stand-ins for the Gno libraries. Run `./deploy.sh <name> <your g1 address> <key>` (below): it runs `gno test` first and stops if anything fails.
 
 ## Quickest path: `deploy.sh`
 

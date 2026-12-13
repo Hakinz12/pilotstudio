@@ -6,6 +6,7 @@ describe("payableFor", () => {
     expect(payableFor(`gno.land/r/${TEMPLATE_REALM_OWNER}/escrow`)).toEqual(["Buy"]);
     expect(payableFor(`gno.land/r/${TEMPLATE_REALM_OWNER}/guestbook`)).toEqual([]);
     expect(payableFor(`gno.land/r/${TEMPLATE_REALM_OWNER}/dao`)).toEqual(["Fund"]);
+    expect(payableFor(`gno.land/r/${TEMPLATE_REALM_OWNER}/appstore`)).toEqual([]);
   });
 
   it("says nothing about other realms or unknown names", () => {
