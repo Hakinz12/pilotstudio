@@ -165,24 +165,29 @@ test("a published app has a short link in Share, and the same app opens from tha
   await waitForStudio(page);
   await stockGallery(page, fakes, "Crowdfund");
 
-  // Not connected yet: no short link, only a hint.
+  // By default one link is shown: the long one. The two are never on the page together.
   await page.getByRole("button", { name: "Share" }).click();
   const share = page.getByRole("dialog", { name: "Share and embed" });
-  await expect(share.getByText("Want a short link instead of this long one?")).toBeVisible();
-  await expect(share.getByLabel(/Short link/)).toHaveCount(0);
-  await page.keyboard.press("Escape");
-
-  // Connect, then Share finds the app this person published under the same name.
-  const gallery = await openGallery(page);
-  await gallery.getByRole("button", { name: "My published apps" }).click();
-  await gallery.getByRole("button", { name: "Connect Adena" }).click();
-  await expect(gallery.getByRole("article", { name: "Gallery app Crowdfund" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Share" }).click();
-  const short = share.getByLabel("Short link (stored on the Gno chain)");
-  await expect(short).toHaveValue(/\/a\/1$/);
-  await expect(share.getByLabel("Embed with the short link")).toHaveValue(/src="[^"]+\/a\/1\?embed=1"/);
   await expect(share.getByLabel("App link (the whole app is inside it)")).toHaveValue(/player\.html#bp=/);
+  await expect(share.getByLabel("Short link (stored on the Gno chain)")).toHaveCount(0);
+
+  // Switching "Shorten the link" on, with no wallet yet, says what to do instead of showing nothing.
+  await share.getByRole("switch", { name: /Shorten the link/ }).check();
+  await expect(share.getByLabel("App link (the whole app is inside it)")).toHaveCount(0);
+  await expect(share.getByLabel("Embed in a web page")).toHaveCount(0);
+  await share.getByRole("button", { name: "Connect Adena" }).click();
+
+  // The app this person published under the same name is found, and only the short link and embed are shown.
+  const short = share.getByLabel("Short link (stored on the Gno chain)");
+  await expect(short).toHaveValue(/\/a\/crowdfund-1$/);
+  await expect(share.getByLabel("Embed with the short link")).toHaveValue(/src="[^"]+\/a\/crowdfund-1\?embed=1"/);
+  await expect(share.getByLabel("App link (the whole app is inside it)")).toHaveCount(0);
+  await expect(share.getByRole("link", { name: "Open app" })).toHaveAttribute("href", /\/a\/crowdfund-1$/);
+
+  // Switching it off brings the long link back, and hides the short one.
+  await share.getByRole("switch", { name: /Shorten the link/ }).uncheck();
+  await expect(share.getByLabel("App link (the whole app is inside it)")).toHaveValue(/player\.html#bp=/);
+  await expect(share.getByLabel("Short link (stored on the Gno chain)")).toHaveCount(0);
 
   // The short address reads the app from the chain (the dev server has no /a/ rewrite, so the query form is used).
   const player = await page.context().newPage();
@@ -193,4 +198,48 @@ test("a published app has a short link in Share, and the same app opens from tha
 test("a short link to an app that is not in the gallery says so", async ({ page }) => {
   await page.goto("/player.html?app=404");
   await expect(page.getByRole("alert")).toContainText("That app is not in the gallery");
+});
+
+test("an app published under another name is still found: pick it once and the short link is remembered", async ({ page, fakes }) => {
+  fakes.gallery.apps = [
+    ...fakes.gallery.apps.filter((a) => a["id"] !== 1),
+    { ...(fakes.gallery.apps.find((a) => a["id"] === 1) as Record<string, unknown>), name: "Fund ideas that matter" },
+  ];
+  await page.goto("/");
+  await waitForStudio(page);
+  await page.getByRole("button", { name: "Share" }).click();
+  const share = page.getByRole("dialog", { name: "Share and embed" });
+  await share.getByRole("switch", { name: /Shorten the link/ }).check();
+  await share.getByRole("button", { name: "Connect Adena" }).click();
+
+  // The names differ, so nothing is guessed: the person says which published app this is.
+  await expect(share.getByLabel("Short link (stored on the Gno chain)")).toHaveCount(0);
+  await share.getByLabel("Published app for the short link").selectOption({ label: "Fund ideas that matter (#1)" });
+  await expect(share.getByLabel("Short link (stored on the Gno chain)")).toHaveValue(/\/a\/fund-ideas-that-matter-1$/);
+  await expect(share.getByLabel("Embed with the short link")).toHaveValue(/\/a\/fund-ideas-that-matter-1\?embed=1/);
+
+  // It is remembered: after a reload, before any wallet is connected, the short link is there.
+  await page.reload();
+  await waitForStudio(page);
+  await page.getByRole("button", { name: "Share" }).click();
+  await page.getByRole("switch", { name: /Shorten the link/ }).check();
+  await expect(page.getByRole("dialog", { name: "Share and embed" }).getByLabel("Short link (stored on the Gno chain)")).toHaveValue(/\/a\/fund-ideas-that-matter-1$/);
+});
+
+test("publishing under a new name remembers it for Share", async ({ page, fakes }) => {
+  await page.goto("/");
+  await waitForStudio(page);
+  const gallery = await openGallery(page);
+  await gallery.getByRole("button", { name: "Publish this app" }).click();
+  await gallery.getByLabel("App name").fill("Fundlight");
+  await gallery.getByRole("button", { name: "Connect Adena to publish" }).click();
+  // The chain, once the transaction lands, holds the app under the new name.
+  fakes.gallery.apps = [...fakes.gallery.apps, { ...(fakes.gallery.apps.find((a) => a["id"] === 1) as Record<string, unknown>), id: 3, name: "Fundlight" }];
+  await gallery.getByRole("button", { name: "Publish", exact: true }).click();
+  await page.getByRole("dialog", { name: "Confirm transaction" }).getByRole("button", { name: "Continue to wallet" }).click();
+  await expect(gallery.getByText('Published "Fundlight".')).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Share" }).click();
+  await page.getByRole("switch", { name: /Shorten the link/ }).check();
+  await expect(page.getByRole("dialog", { name: "Share and embed" }).getByLabel("Short link (stored on the Gno chain)")).toHaveValue(/\/a\/fundlight-3$/);
 });

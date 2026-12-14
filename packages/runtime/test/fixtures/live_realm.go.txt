@@ -1,0 +1,14 @@
+package crowdfund
+
+import "strings"
+
+// A stand-in for a deployed realm: it has the same Render(path) shape as every PilotStudio template.
+func Render(path string) string {
+	if path == "boom" {
+		panic("no such campaign")
+	}
+	if path == "" {
+		return "# Campaigns\n\n### [Tavern](:1)\n\n#hashtag stays\n\n```\n# not a heading\n```\n\n###### six\n"
+	}
+	return "# Campaign " + strings.TrimSpace(path) + "\n\n[Back](:)\n"
+}

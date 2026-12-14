@@ -204,46 +204,69 @@ export const likeTx = (base: Base, id: number): CallTx => call(base, "Like", [co
 // ---- where an app came from -----------------------------------------------------------------------
 
 const PARENTS_KEY = "pilotstudio.registryParents.v1";
+const PUBLISHED_KEY = "pilotstudio.registryPublished.v1";
 export interface Parent {
   id: number;
   name: string;
 }
 
-function readParents(): Record<string, Parent> {
+function readMap(key: string): Record<string, Parent> {
   try {
-    const raw: unknown = JSON.parse(globalThis.localStorage?.getItem(PARENTS_KEY) ?? "{}");
+    const raw: unknown = JSON.parse(globalThis.localStorage?.getItem(key) ?? "{}");
     return typeof raw === "object" && raw !== null && !Array.isArray(raw) ? (raw as Record<string, Parent>) : {};
   } catch {
     return {};
   }
 }
 
-/** The gallery app a project was opened from, so publishing it again can be a fork that links back. */
-export function parentOf(projectId: string): Parent | undefined {
-  const p = readParents()[projectId];
-  return p && typeof p.id === "number" && typeof p.name === "string" ? p : undefined;
+function readEntry(key: string, projectId: string): Parent | undefined {
+  const p = readMap(key)[projectId];
+  return p && typeof p.id === "number" && Number.isSafeInteger(p.id) && p.id > 0 && typeof p.name === "string" ? p : undefined;
 }
 
-export function rememberParent(projectId: string, parent: Parent): void {
+function writeEntry(key: string, projectId: string, entry: Parent | undefined): void {
   try {
-    const all = readParents();
-    all[projectId] = parent;
+    const all = readMap(key);
+    if (entry) all[projectId] = entry;
+    else delete all[projectId];
     const keep = Object.fromEntries(Object.entries(all).slice(-100));
-    globalThis.localStorage?.setItem(PARENTS_KEY, JSON.stringify(keep));
+    globalThis.localStorage?.setItem(key, JSON.stringify(keep));
   } catch {
-    // Without storage the link back is simply not kept.
+    // Without storage the link is simply not kept.
   }
 }
+
+/** The gallery app a project was opened from, so publishing it again can be a fork that links back. */
+export const parentOf = (projectId: string): Parent | undefined => readEntry(PARENTS_KEY, projectId);
+export const rememberParent = (projectId: string, parent: Parent): void => writeEntry(PARENTS_KEY, projectId, parent);
+
+/**
+ * The gallery app this project was published as. It is kept because the name in the gallery can differ from the
+ * project's name (the publish form lets you rename it), so the two cannot be matched by name alone.
+ */
+export const publishedOf = (projectId: string): Parent | undefined => readEntry(PUBLISHED_KEY, projectId);
+export const rememberPublished = (projectId: string, app: Parent): void => writeEntry(PUBLISHED_KEY, projectId, app);
+export const forgetPublished = (projectId: string): void => writeEntry(PUBLISHED_KEY, projectId, undefined);
 
 /** The address of the realm page for an app, on the explorer. */
 export const appPageUrl = (explorerBase: string, realmPath: string, id: number): string => `${explorerBase}${realmPath.replace(/^gno\.land/, "")}:app/${id}`;
 
-/** Short address of a published app: it opens the finished app, read from the chain. `/a/7` is rewritten to the player. */
-export const shortAppUrl = (origin: string, id: number): string => `${origin.replace(/\/+$/, "")}/a/${id}`;
+/** The readable part of a short link: the app's name as lower-case words joined by hyphens. */
+export function appSlug(name: string): string {
+  const slug = name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
+  return slug || "app";
+}
 
-/** Which gallery app an address of the player asks for: `/a/7` (hosted) or `?app=7` (any server). */
+/**
+ * Short address of a published app, such as https://host/a/fundlight-7. The words are for people; the number at
+ * the end is what picks the app, because names in the gallery are not unique and a later app must never be able to
+ * take over an earlier app's link.
+ */
+export const shortAppUrl = (origin: string, id: number, name: string): string => `${origin.replace(/\/+$/, "")}/a/${appSlug(name)}-${id}`;
+
+/** Which gallery app an address of the player asks for: `/a/fundlight-7` or `/a/7` (hosted), or `?app=7` (any server). */
 export function appIdFromLocation(pathname: string, search: string): number | undefined {
-  const m = pathname.match(/^\/a\/(\d{1,9})\/?$/) ?? search.match(/[?&]app=(\d{1,9})(?:&|$)/);
+  const m = pathname.match(/^\/a\/(?:[a-z0-9-]*-)?(\d{1,9})\/?$/) ?? search.match(/[?&]app=(\d{1,9})(?:&|$)/);
   const id = m ? Number(m[1]) : NaN;
   return Number.isSafeInteger(id) && id > 0 ? id : undefined;
 }
@@ -251,3 +274,11 @@ export function appIdFromLocation(pathname: string, search: string): number | un
 /** The app with this exact name among a person's published apps, newest first, if any. */
 export const publishedAs = (apps: RegistryApp[], name: string): RegistryApp | undefined =>
   [...apps].sort((a, b) => b.id - a.id).find((a) => a.name === name.trim());
+
+/**
+ * The published app that belongs to the project that is open: the one remembered from publishing it if it is still
+ * in the list, otherwise the newest with the same name. The chain's name is used, since it may have been edited.
+ */
+export function pickPublished(apps: RegistryApp[], name: string, remembered?: Parent): RegistryApp | undefined {
+  return (remembered && apps.find((a) => a.id === remembered.id)) || publishedAs(apps, name);
+}

@@ -8,6 +8,14 @@ import type { RuntimeApp, RuntimeElement, RuntimePage } from "./types.js";
  * deployed. The output has no imports besides `strings`, so `gno test` can check it anywhere.
  */
 
+export interface GnoUiOptions {
+  /**
+   * Show live data: where the app reads a realm, the page imports that realm and shows its own page (its Render
+   * function) inside the app's design. Without it the page is self-contained and links to the realm instead.
+   */
+  live?: boolean;
+}
+
 export interface GnoUi {
   /** Package and file name, for example `fundlight_ui`. */
   name: string;
@@ -15,6 +23,8 @@ export interface GnoUi {
   test: string;
   /** Plain sentences about what the page leaves out or does differently, for the person to read before deploying. */
   notes: string[];
+  /** Realms the page imports. They must already be deployed, so `gno test` cannot run on it locally. */
+  imports: string[];
 }
 
 /** A Go string literal. JSON quoting is valid Go; a lone surrogate is not valid UTF-8, so it is dropped first. */
@@ -38,9 +48,19 @@ const hasParams = (page: { params: string[] }): boolean => page.params.length > 
 
 const CALLOUT: Record<"info" | "success" | "warning", string> = { info: "INFO", success: "SUCCESS", warning: "WARNING" };
 
-export function generateGnoUi(app: RuntimeApp): GnoUi {
+export function generateGnoUi(app: RuntimeApp, options: GnoUiOptions = {}): GnoUi {
+  const live = options.live === true;
   const name = gnoPackageName(app.title);
   const notes = new Set<string>();
+  const aliases = new Map<string, string>();
+  const aliasFor = (realmPath: string): string => {
+    let a = aliases.get(realmPath);
+    if (!a) {
+      a = `data${aliases.size + 1}`;
+      aliases.set(realmPath, a);
+    }
+    return a;
+  };
 
   // ---- elements to Go expressions that produce Markdown ----
   const selfRoute = (route: string): string => `self(${q(routePath(route))})`;
@@ -54,7 +74,13 @@ export function generateGnoUi(app: RuntimeApp): GnoUi {
     return `view(${q(query.realmPath)}, ${sub})`;
   };
 
-  const render = (els: RuntimeElement[], page: RuntimePage, uses: { params: boolean }): string[] => {
+  /** The route value a query reads: the page parameter that has the same name as one of its parameters. */
+  const subFor = (query: { params: { name: string }[] }, page: RuntimePage): string => {
+    const hit = query.params.map((p) => page.params.indexOf(p.name)).find((i) => i >= 0);
+    return hit === undefined ? q("") : `params[${hit}]`;
+  };
+
+  const render = (els: RuntimeElement[], page: RuntimePage, uses: { params: boolean; seen: Set<string> }): string[] => {
     const out: string[] = [];
     for (const el of els) {
       switch (el.kind) {
@@ -101,6 +127,20 @@ export function generateGnoUi(app: RuntimeApp): GnoUi {
         case "card":
         case "display": {
           const title = el.kind === "display" ? el.title : el.label;
+          const query = el.source?.type === "query" ? app.queries[el.source.queryId] : undefined;
+          if (live && query) {
+            const sub = subFor(query, page);
+            if (sub.startsWith("params[")) uses.params = true;
+            const key = `${query.realmPath}|${sub}`;
+            if (title) out.push(q(`### ${title}`));
+            if (!uses.seen.has(key)) {
+              uses.seen.add(key);
+              out.push(`embed(func() string { return ${aliasFor(query.realmPath)}.Render(${sub}) }, ${q(query.realmPath)})`);
+            }
+            notes.add("Live data: each list or detail shows the app's realm's own page, read when the page is opened. It must have a Render function, as every PilotStudio template does.");
+            if (el.kind !== "display") out.push(...render(el.children, page, uses));
+            break;
+          }
           const url = sourceLink(el, page);
           if (url) {
             if (url.includes("params[0]")) uses.params = true;
@@ -133,14 +173,14 @@ export function generateGnoUi(app: RuntimeApp): GnoUi {
     return out;
   };
 
-  const chrome = render(app.chrome, app.pages[0] ?? ({ params: [] } as unknown as RuntimePage), { params: false });
+  const chrome = render(app.chrome, app.pages[0] ?? ({ params: [] } as unknown as RuntimePage), { params: false, seen: new Set() });
 
   // ---- pages ----
   const pageFns: string[] = [];
   const routes: string[] = [];
   const checks: { path: string; want: string }[] = [];
   app.pages.forEach((page, i) => {
-    const uses = { params: false };
+    const uses = { params: false, seen: new Set<string>() };
     const body = render(page.body, page, uses);
     const first = page.body[0];
     const heroFirst = first?.kind === "hero";
@@ -160,9 +200,45 @@ export function generateGnoUi(app: RuntimeApp): GnoUi {
   const header = [`"# " + ${q(`${app.look.logo ? `${app.look.logo} ` : ""}${app.title}`)}`];
   if (app.look.tagline) header.push(q(`*${app.look.tagline}*`));
 
+  const importBlock = aliases.size === 0
+    ? 'import "strings"'
+    : `import (\n\t"strings"\n${[...aliases].map(([path, alias]) => `\t${alias} ${q(path)}`).join("\n")}\n)`;
+  const liveHelpers = aliases.size === 0 ? "" : `
+// embed shows another realm's own page inside this one. Its relative links are pointed back at that realm, its
+// headings move one level down so they sit under this page's, and a failure there shows a note instead of
+// taking this whole page down.
+func embed(read func() string, realm string) (out string) {
+	defer func() {
+		if r := recover(); r != nil {
+			out = "*This part could not be loaded right now.*"
+		}
+	}()
+	base := strings.TrimPrefix(realm, "gno.land")
+	return demote(strings.ReplaceAll(read(), "](:", "](" + base + ":"))
+}
+
+func demote(md string) string {
+	lines := strings.Split(md, "\\n")
+	inCode := false
+	for i, line := range lines {
+		if strings.HasPrefix(line, "\`\`\`") {
+			inCode = !inCode
+			continue
+		}
+		n := 0
+		for n < len(line) && line[n] == '#' {
+			n++
+		}
+		if !inCode && n > 0 && n < 6 && n < len(line) && line[n] == ' ' {
+			lines[i] = "#" + line
+		}
+	}
+	return strings.Join(lines, "\\n")
+}
+`;
   const code = `package ${name}
 
-import "strings"
+${importBlock}
 
 // ${oneLine(app.title)}: the front page of this app, served by the realm itself.
 // Generated by PilotStudio from the app's blueprint. Open it at https://gno.land${"/r/<address>/" + name} once deployed.
@@ -195,7 +271,7 @@ func tx(realm, fn string) string {
 func link(label, url string) string {
 	return "[" + label + "](" + url + ")"
 }
-
+${liveHelpers}
 // match compares a page path such as "campaign/7" with a pattern such as "campaign/:id" and returns the values.
 func match(pattern, path string) ([]string, bool) {
 	want := strings.Split(pattern, "/")
@@ -234,7 +310,7 @@ ${routes.join("\n")}
 ${pageFns.join("\n\n")}
 `;
 
-  const test = `package ${name}
+  const test = aliases.size > 0 ? `package ${name}\n` : `package ${name}
 
 import (
 	"strings"
@@ -270,5 +346,6 @@ func TestLinksPointAtThisRealm(t *testing.T) {
 	}
 }
 `;
-  return { name, code, test, notes: [...notes] };
+  if (aliases.size > 0) notes.add("This page imports the realms it reads, so it can only be checked against the chain: the deploy script skips the local test and uses a simulated deploy instead.");
+  return { name, code, test, notes: [...notes], imports: [...aliases.keys()] };
 }

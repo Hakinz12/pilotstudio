@@ -4,6 +4,8 @@ export interface Draft {
   summary: string;
   code: string;
   test: string;
+  /** Deployed realms the code imports. `gno test` cannot fetch them, so the chain's own check stands in for it. */
+  imports?: string[];
 }
 
 /** A heredoc terminator that does not appear in the text, so the text can never end the heredoc early. */
@@ -27,7 +29,7 @@ export function deployScript(draft: Draft): string {
   ];
   const writes = parts.map((p) => `cat > "$work/${p.file}" <<'${p.tag}'\n${p.text}\n${p.tag}`).join("\n");
   return `#!/usr/bin/env bash
-# Written by PilotStudio. AI-drafted realm "${name}": it is tested first and deployed only if the tests pass.
+# Written by PilotStudio. Realm "${name}": ${draft.imports && draft.imports.length > 0 ? "checked by a simulated deploy on the chain, then deployed" : "tested first and deployed only if the tests pass"}.
 #   bash realm-${name}.sh <your g1 address> <your gnokey key name>
 #   DRY=1 bash realm-${name}.sh <g1 address> <key>      tests and simulates, deploys nothing
 set -euo pipefail
@@ -44,8 +46,14 @@ path="gno.land/r/$addr/${name}"
 sed -i "s#gno.land/r/demo/${name}#$path#g" "$work/gnomod.toml" "$work"/*.gno
 
 cd "$work"
-echo "== gno test ($path)"
-gno test ./... -v
+${
+    draft.imports && draft.imports.length > 0
+      ? `echo "== gno test skipped ($path)"
+echo "This realm reads ${draft.imports.length === 1 ? "a realm" : "realms"} that only exist on the chain (${draft.imports.join(", ")}), so it cannot be tested on this computer."
+echo "The simulated deploy below checks it against the real ${draft.imports.length === 1 ? "one" : "ones"} instead."`
+      : `echo "== gno test ($path)"
+gno test ./... -v`
+  }
 
 flags=(-pkgpath "$path" -pkgdir . -gas-fee 35000ugnot -gas-wanted 35000000 -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443)
 if [ "\${DRY:-}" = "1" ]; then

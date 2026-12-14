@@ -1,7 +1,8 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { applyBlueprintPatch, nodesOfType, sequentialIds } from "@pilotstudio/blueprint";
 import { compileBlueprint, generateGnoUi, gnoPackageName } from "../src/index.js";
@@ -103,6 +104,50 @@ describe("generateGnoUi", () => {
     writeFileSync(join(dir, "go.mod"), `module ${ui.name}\n\ngo 1.21\n`);
     writeFileSync(join(dir, `${ui.name}.go`), ui.code);
     writeFileSync(join(dir, `${ui.name}_test.go`), ui.test);
+    const out = execFileSync("go", ["test", "./..."], { cwd: dir, encoding: "utf8", env: { ...process.env, GOFLAGS: "-mod=mod" } });
+    expect(out).toContain("ok");
+  });
+});
+
+describe("generateGnoUi with live data", () => {
+  const app = designed();
+  const ui = generateGnoUi(app, { live: true });
+
+  it("imports each realm the app reads, once, and says it cannot be tested locally", () => {
+    expect(ui.imports).toHaveLength(1);
+    expect(ui.imports[0]).toMatch(/^gno\.land\/r\/[a-z0-9]+\/crowdfund$/);
+    expect(ui.code).toContain(`data1 "${ui.imports[0]}"`);
+    expect(ui.code.match(/data1 "/g)).toHaveLength(1);
+    expect(ui.notes.join(" ")).toMatch(/simulated deploy/);
+    expect(ui.test).toBe(`package ${ui.name}\n`);
+  });
+
+  it("shows the realm's own page: the list on the home page, and the page for the id on the detail page", () => {
+    expect(ui.code).toContain('embed(func() string { return data1.Render("") }');
+    expect(ui.code).toContain("data1.Render(params[0])");
+    expect(ui.code).toContain("func page2(params []string) string");
+  });
+
+  it("the static version stays self-contained", () => {
+    const plain = generateGnoUi(app);
+    expect(plain.imports).toEqual([]);
+    expect(plain.code).not.toContain("embed(");
+    expect(plain.code.match(/^import .*$/gm)).toEqual(['import "strings"']);
+  });
+
+  it("works with the Go tool against a stand-in for the realm (checked when Go is installed)", () => {
+    const go = spawnSync("go", ["version"]);
+    if (go.status !== 0) return;
+    const fixtures = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
+    const dir = mkdtempSync(join(tmpdir(), "gnoui-live-"));
+    const dep = join(dir, "dep");
+    mkdirSync(dep);
+    const realm = ui.imports[0]!;
+    writeFileSync(join(dep, "go.mod"), `module ${realm}\n\ngo 1.21\n`);
+    writeFileSync(join(dep, "crowdfund.go"), readFileSync(join(fixtures, "live_realm.go.txt"), "utf8"));
+    writeFileSync(join(dir, "go.mod"), `module ${ui.name}\n\ngo 1.21\n\nrequire ${realm} v0.0.0\n\nreplace ${realm} => ./dep\n`);
+    writeFileSync(join(dir, `${ui.name}.go`), ui.code);
+    writeFileSync(join(dir, `${ui.name}_test.go`), readFileSync(join(fixtures, "live_test.go.txt"), "utf8").replaceAll("PKG", ui.name));
     const out = execFileSync("go", ["test", "./..."], { cwd: dir, encoding: "utf8", env: { ...process.env, GOFLAGS: "-mod=mod" } });
     expect(out).toContain("ok");
   });

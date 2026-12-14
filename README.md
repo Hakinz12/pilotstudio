@@ -15,8 +15,8 @@
 3. Click **🎨 Look** to pick a colour scheme, font, corner style, page width, accent colour, logo and tagline, and watch the live app update. The **Crowdfunding, designed** template shows a finished look. Collapse the AI chat or the live app to give the graph more room.
 4. Open the **Realm** tab, describe a realm ("a raffle where tickets cost 1 GNOT") and get drafted code, tests and safety checks, plus a script that tests and deploys it.
 5. Press **Ctrl+K** to jump anywhere. Press **Ctrl+Z** to undo.
-6. Click **Share** for a link to the finished app, an `<iframe>` snippet to embed it, a short `/a/N` link once the app is published to the gallery (it loads the app from the chain), and **Download the site (.zip)**: the finished website with its design, ready to host on Vercel or Netlify (works on the published studio, not the dev server).
-7. In the **Realm** tab, **Generate the front page** turns the app's pages and design into a small realm that serves them from its own address on gno.land, with no hosting. It is deterministic (no AI), tested by its own generated tests, and deployed with the same script as any realm.
+6. Click **Share** for a link to the finished app, an `<iframe>` snippet to embed it, a **Shorten the link** switch that swaps the long link for a short `/a/appname-N` one once the app is published to the gallery (it loads the app from the chain), and **Download the site (.zip)**: the finished website with its design, ready to host on Vercel or Netlify (works on the published studio, not the dev server).
+7. In the **Realm** tab, **Generate with live data** turns the app's pages and design into a small realm that serves them from its own address on gno.land, with no hosting, and shows your app's realm's own pages (lists, details) inside the design, read on chain each time the page is opened. The no-live-data version is self-contained and tested by `gno test`. Both are deterministic (no AI) and deployed with the same script as any realm.
 8. To send a real transaction you need the [Adena wallet](https://www.adena.app/) on Onyx with a little testnet GNOT from https://faucet.gno.land.
 
 ## What it does
@@ -34,7 +34,7 @@
 | **Import any realm** | Paste a `gno.land/r/...` path. PilotStudio reads the realm's functions and builds pages, forms and actions for it. |
 | **Finished-app page** | `/player.html` runs the app on its own, from a link. The whole app is stored inside the link. |
 | **Design the frontend** | Six colour schemes, four fonts, corner style, page width, accent, logo and tagline. Pages can use hero banners, pictures and highlighted notes, and the AI chat can design with them ("make it look like a premium fundraising site"). |
-| **Frontend, two ways** | **Download the site** exports the designed app as a static website (the built player, the app data, `vercel.json` and `_redirects` for the node proxy). **Front page on chain** generates a realm whose `Render` serves the app's pages, menu and design as Markdown, so the app has a home on gno.land with no hosting. Live data and transactions link to the app's own realm. gnoweb limits styling to Markdown, so the colours and fonts apply to the downloaded site, not the on-chain page. |
+| **Frontend, two ways** | **Download the site** exports the designed app as a static website (the built player, the app data, `vercel.json` and `_redirects` for the node proxy). **Front page on chain** generates a realm whose `Render` serves the app's pages, menu and design as Markdown, so the app has a home on gno.land with no hosting. With live data it imports the app's realm and embeds that realm's own page; transactions always open the function's page on the app's own realm. gnoweb limits styling to Markdown, so the colours and fonts apply to the downloaded site, not the on-chain page. |
 | **Templates and projects** | Crowdfund, guestbook, poll, tip jar, RSVP, bounty board, auction, escrow, DAO treasury and on-chain website templates; save, rename, duplicate, export and import projects. |
 | **Explain view** | Plain-language description of what the app does, generated from the blueprint (no AI needed). |
 | **Quality of life** | Resizable panels, undo/redo, command palette, light and dark themes, works at phone width. |
@@ -80,8 +80,8 @@ The studio's template gallery expects the realms under the account in `apps/web/
 
 ## Tests
 
-- **Unit tests** (Vitest): 357 across the five packages, run with `pnpm test`.
-- **Browser tests** (Playwright): 39, run with `pnpm e2e`. They run the real app against a fake node, wallet and AI service, covering the ghost preview, apply and undo, share and embed, a Contribute call through the wallet, the Adena network check, and phone layout, collapsing panels, the Problems log with fix sessions, and reading a realm's source before signing, and the app gallery (browse, open a copy, publish, fork, like, unpublish).
+- **Unit tests** (Vitest): 366 across the five packages, run with `pnpm test`.
+- **Browser tests** (Playwright): 42, run with `pnpm e2e`. They run the real app against a fake node, wallet and AI service, covering the ghost preview, apply and undo, share and embed, a Contribute call through the wallet, the Adena network check, and phone layout, collapsing panels, the Problems log with fix sessions, and reading a realm's source before signing, and the app gallery (browse, open a copy, publish, fork, like, unpublish).
 - **CI** runs type checks, unit tests, the build and the browser tests on every push (`.github/workflows/ci.yml`).
 
 The browser tests use fakes. They do not replace trying the live app with a real wallet.

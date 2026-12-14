@@ -4,6 +4,6 @@
   "functions": { "api/assistant.mjs": { "maxDuration": 60 }, "api/realm.mjs": { "maxDuration": 60 } },
   "rewrites": [
     { "source": "/rpc", "destination": "https://rpc.onyx.testnets.gno.land/" },
-    { "source": "/a/:id(\\d+)", "destination": "/player.html" }
+    { "source": "/a/:slug([a-z0-9-]+)", "destination": "/player.html" }
   ]
 }

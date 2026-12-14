@@ -12,15 +12,20 @@ import {
   formatDeposit,
   likeTx,
   listApps,
+  forgetPublished,
   parentOf,
+  pickPublished,
+  publishedOf,
   parseFetched,
   parseSummaries,
   publishProblems,
   publishTx,
   realmPathOf,
   rememberParent,
+  rememberPublished,
   unpublishTx,
   updateTx,
+  type RegistryApp,
 } from "./registry";
 
 const REALM = "gno.land/r/g1ftlysm769gg8zzda6egdq3jr8n9jmkkdgwqmyw/appstore";
@@ -209,19 +214,31 @@ describe("short links", () => {
 
   it("builds a short address without doubled slashes", async () => {
     const { shortAppUrl } = await import("./registry");
-    expect(shortAppUrl("https://pilotstudio.vercel.app", 7)).toBe("https://pilotstudio.vercel.app/a/7");
-    expect(shortAppUrl("https://pilotstudio.vercel.app/", 12)).toBe("https://pilotstudio.vercel.app/a/12");
+    expect(shortAppUrl("https://pilotstudio.vercel.app", 7, "Fundlight")).toBe("https://pilotstudio.vercel.app/a/fundlight-7");
+    expect(shortAppUrl("https://pilotstudio.vercel.app/", 12, "My Cool App!")).toBe("https://pilotstudio.vercel.app/a/my-cool-app-12");
+    expect(shortAppUrl("https://x.app", 3, "✦✦")).toBe("https://x.app/a/app-3");
   });
 
   it("reads the app number from /a/7 or ?app=7 and nothing else", async () => {
     const { appIdFromLocation } = await import("./registry");
     expect(appIdFromLocation("/a/7", "")).toBe(7);
+    expect(appIdFromLocation("/a/fundlight-7", "")).toBe(7);
+    expect(appIdFromLocation("/a/my-cool-app-12/", "")).toBe(12);
+    expect(appIdFromLocation("/a/2024-7", "")).toBe(7);
     expect(appIdFromLocation("/a/7/", "")).toBe(7);
     expect(appIdFromLocation("/player.html", "?embed=1&app=12")).toBe(12);
     expect(appIdFromLocation("/player.html", "?app=3")).toBe(3);
-    for (const [path, search] of [["/a/0", ""], ["/a/x", ""], ["/a/7/extra", ""], ["/player.html", "?app=-1"], ["/player.html", "?app=1e3"], ["/", ""], ["/a/99999999999", ""]] as const) {
+    for (const [path, search] of [["/a/fundlight", ""], ["/a/fundlight-0", ""], ["/a/Fund-7", ""], ["/a/0", ""], ["/a/x", ""], ["/a/7/extra", ""], ["/player.html", "?app=-1"], ["/player.html", "?app=1e3"], ["/", ""], ["/a/99999999999", ""]] as const) {
       expect(appIdFromLocation(path, search)).toBeUndefined();
     }
+  });
+
+  it("makes a clean, short, lower-case slug from any name", async () => {
+    const { appSlug } = await import("./registry");
+    expect(appSlug("  Tavern Tips — Vol. 2 ")).toBe("tavern-tips-vol-2");
+    expect(appSlug("A".repeat(80))).toBe("a".repeat(40));
+    expect(appSlug("!!!")).toBe("app");
+    expect(appSlug("Café Münch")).toBe("cafe-munch");
   });
 
   it("finds a person's published app by name, preferring the newest", async () => {
@@ -229,5 +246,39 @@ describe("short links", () => {
     const apps = [app(2, "Crowdfund"), app(5, "Crowdfund"), app(3, "Poll")];
     expect(publishedAs(apps, " Crowdfund ")?.id).toBe(5);
     expect(publishedAs(apps, "Raffle")).toBeUndefined();
+  });
+});
+
+describe("which gallery app a project became", () => {
+  const app = (id: number, name: string): RegistryApp => ({ id, owner: "g1x", name, description: "", realmPath: "", forkOf: 0, forks: 0, likes: 0, version: 1, size: 100, updated: 0 });
+
+  it("remembers it per project and can forget it", () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) });
+    expect(publishedOf("bp_1")).toBeUndefined();
+    rememberPublished("bp_1", { id: 4, name: "Fundlight" });
+    expect(publishedOf("bp_1")).toEqual({ id: 4, name: "Fundlight" });
+    expect(publishedOf("bp_2")).toBeUndefined();
+    expect(parentOf("bp_1")).toBeUndefined(); // kept apart from where the app came from
+    forgetPublished("bp_1");
+    expect(publishedOf("bp_1")).toBeUndefined();
+    vi.unstubAllGlobals();
+  });
+
+  it("ignores damaged entries", () => {
+    vi.stubGlobal("localStorage", { getItem: () => JSON.stringify({ bp_1: { id: -2, name: "x" }, bp_2: { id: "3", name: "x" }, bp_3: "nope" }), setItem: () => undefined });
+    expect(publishedOf("bp_1")).toBeUndefined();
+    expect(publishedOf("bp_2")).toBeUndefined();
+    expect(publishedOf("bp_3")).toBeUndefined();
+    vi.unstubAllGlobals();
+  });
+
+  it("prefers the remembered app (with the name it has on the chain), then the newest with the same name", () => {
+    const apps = [app(3, "Fundlight"), app(5, "Other"), app(2, "Fundlight")];
+    expect(pickPublished(apps, "Crowdfund", { id: 5, name: "Old name" })).toMatchObject({ id: 5, name: "Other" });
+    expect(pickPublished(apps, "Fundlight")).toMatchObject({ id: 3 });
+    expect(pickPublished(apps, "Crowdfund")).toBeUndefined();
+    // The remembered app was unpublished: fall back to the name.
+    expect(pickPublished(apps, "Fundlight", { id: 9, name: "Gone" })).toMatchObject({ id: 3 });
   });
 });

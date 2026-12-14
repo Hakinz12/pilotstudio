@@ -21,6 +21,8 @@ import {
   listApps,
   ownerApps,
   parentOf,
+  publishedAs,
+  rememberPublished,
   publishProblems,
   shortAppUrl,
   publishTx,
@@ -155,7 +157,16 @@ export function RegistryDialog({ blueprint, wallet, tab: initialTab, focusId, on
                 const tx = parent ? forkTx(base, parent.id, blueprint, fields) : publishTx(base, blueprint, fields);
                 const deposit = formatDeposit(estimateDepositUgnot(blueprint, fields));
                 const ok = report(await sender.send("Publish app", tx, `The chain also locks a storage deposit of about ${deposit} GNOT for the stored app.`), `Published "${fields.name.trim()}".`);
-                if (ok) setTab("mine");
+                if (ok) {
+                  setTab("mine");
+                  // Remember which gallery app this project became, so Share can offer its short link.
+                  ownerApps(gno(), APPSTORE_REALM_PATH, base.caller)
+                    .then((apps) => {
+                      const mine = publishedAs(apps, fields.name);
+                      if (mine) rememberPublished(blueprint.id, { id: mine.id, name: mine.name });
+                    })
+                    .catch(() => undefined);
+                }
               }}
             />
           )}
@@ -170,7 +181,7 @@ export function RegistryDialog({ blueprint, wallet, tab: initialTab, focusId, on
                 const fields = { name: app.name, tagline: app.description };
                 const problems = publishProblems(blueprint, fields);
                 if (problems.length > 0) return setNote({ kind: "error", text: problems[0]! });
-                report(await sender.send("Update app", updateTx(base, app.id, blueprint, fields)), `Updated "${app.name}" to the app that is open now.`);
+                if (report(await sender.send("Update app", updateTx(base, app.id, blueprint, fields)), `Updated "${app.name}" to the app that is open now.`)) rememberPublished(blueprint.id, { id: app.id, name: app.name });
               }}
               onUnpublish={async (app) => {
                 if (!base) return;
@@ -317,9 +328,9 @@ function Publish({ blueprint, wallet, busy, onPublish }: { blueprint: Blueprint;
   );
 }
 
-function CopyShortLink({ id }: { id: number }) {
+function CopyShortLink({ id, name }: { id: number; name: string }) {
   const [done, setDone] = useState(false);
-  const url = shortAppUrl(location.origin, id);
+  const url = shortAppUrl(location.origin, id, name);
   return (
     <button
       className="btn-quiet"
@@ -367,7 +378,7 @@ function Mine({ blueprint, wallet, busy, onUpdate, onUnpublish }: { blueprint: B
           app={a}
           actions={
             <>
-              <CopyShortLink id={a.id} />
+              <CopyShortLink id={a.id} name={a.name} />
               <button className="btn" disabled={busy} onClick={() => onUpdate(a)}>Update</button>
               <button className="btn-quiet" disabled={busy} onClick={() => onUnpublish(a)}>Unpublish</button>
             </>

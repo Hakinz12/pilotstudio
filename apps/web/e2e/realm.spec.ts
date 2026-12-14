@@ -61,7 +61,7 @@ test("the app's front page can be generated as a realm without any AI, and deplo
   await page.goto("/");
   await waitForStudio(page);
   await page.getByRole("button", { name: "Realm", exact: true }).click();
-  await page.getByRole("button", { name: /Generate the front page of/ }).click();
+  await page.getByRole("button", { name: /without live data/ }).click();
 
   await expect(page.getByLabel("Realm code")).toContainText("func Render(path string) string");
   await expect(page.getByLabel("Realm code")).toContainText("package crowdfund_ui");
@@ -73,4 +73,15 @@ test("the app's front page can be generated as a realm without any AI, and deplo
   await page.getByPlaceholder("mykey").fill("main");
   await expect(page.getByText("bash ~/Downloads/realm-crowdfund_ui.sh g1ftlysm769gg8zzda6egdq3jr8n9jmkkdgwqmyw main")).toBeVisible();
   expect(aiCalled).toBe(false);
+});
+
+test("the front page can read live data from the app's realm, and the deploy script is built to check it on the chain", async ({ page }) => {
+  await page.goto("/");
+  await waitForStudio(page);
+  await page.getByRole("button", { name: "Realm", exact: true }).click();
+  await page.getByRole("button", { name: "Generate with live data" }).click();
+  await expect(page.getByLabel("Realm code")).toContainText("func embed(read func() string");
+  await expect(page.getByLabel("Realm code")).toContainText('data1 "gno.land/r/');
+  await expect(page.getByText("simulated deploy instead").first()).toBeVisible();
+  await expect(page.getByText("It reads live data from your app's realm each time the page is opened.")).toBeVisible();
 });

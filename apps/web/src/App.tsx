@@ -287,7 +287,7 @@ export function App() {
         </div>
       )}
       {look && <LookPopover blueprint={blueprint} onChange={setBlueprint} onClose={() => setLook(false)} />}
-      {share && <ShareDialog name={blueprint.name} blueprint={blueprint} url={share.url} owner={wallet.address} onPublish={() => { setShare(undefined); setRegistry({ tab: "publish" }); }} onClose={() => setShare(undefined)} />}
+      {share && <ShareDialog name={blueprint.name} blueprint={blueprint} url={share.url} owner={wallet.address} onConnect={() => void wallet.connect()} connecting={wallet.connecting} onPublish={() => { setShare(undefined); setRegistry({ tab: "publish" }); }} onClose={() => setShare(undefined)} />}
       {registry && <RegistryDialog blueprint={blueprint} wallet={wallet} tab={registry.tab} {...(registry.focusId !== undefined ? { focusId: registry.focusId } : {})} onOpenCopy={openCopy} onClose={() => setRegistry(undefined)} />}
       {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}
       {welcome && (

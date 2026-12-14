@@ -64,3 +64,23 @@ test("address and path helpers", () => {
   expect(isG1("0x123")).toBe(false);
   expect(realmPathFor("g1x", "notes")).toBe("gno.land/r/g1x/notes");
 });
+
+test("a realm that imports deployed realms skips gno test, says why, and still simulates and deploys", () => {
+  const live: Draft = { ...draft, imports: ["gno.land/r/g1abcdefghijklmnopqrstuvwxyz0123/crowdfund"] };
+  const dir = mkdtempSync(join(tmpdir(), "ps-"));
+  const file = join(dir, "realm.sh");
+  writeFileSync(file, deployScript(live));
+  execFileSync("bash", ["-n", file]);
+  const bin = join(dir, "bin");
+  execFileSync("mkdir", ["-p", bin]);
+  for (const tool of ["gno", "gnokey"]) writeFileSync(join(bin, tool), '#!/bin/sh\necho "$0 $@" >> "$STUB_LOG"\n', { mode: 0o755 });
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, STUB_LOG: join(dir, "log") };
+  const out = execFileSync("bash", [file, "g1abcdefghijklmnopqrstuvwxyz0123", "k"], { cwd: dir, env: { ...env, DRY: "1" }, encoding: "utf8" });
+  expect(out).toContain("gno test skipped");
+  expect(out).toContain("simulated deploy below checks it");
+  const calls = readFileSync(join(dir, "log"), "utf8");
+  expect(calls).not.toContain("gno test");
+  expect(calls).toContain("-simulate only");
+  // The imported realm's own address must survive the path rewrite that points the page at the person's address.
+  expect(readFileSync(join(dir, "realm-notes", "notes.gno"), "utf8")).toBe(live.code);
+});

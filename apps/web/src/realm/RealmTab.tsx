@@ -89,15 +89,15 @@ export function RealmTab({ onImport, app }: Props) {
   };
 
   /** The app's pages as a realm of their own: no AI involved, so it is the same every time. */
-  const makeFrontPage = () => {
+  const makeFrontPage = (live: boolean) => {
     if (!app) return;
-    const ui = generateGnoUi(app);
+    const ui = generateGnoUi(app, { live });
     const say = ui.notes.length > 0 ? `About this page:\n${ui.notes.map((n) => `• ${n}`).join("\n")}` : undefined;
     setSaved((s) => ({
       ...s,
       history: [],
       findings: [],
-      draft: { name: ui.name, summary: `The front page of ${app.title}: its design, content and menu, served by the realm itself at its own address on gno.land. No hosting needed.`, code: ui.code, test: ui.test },
+      draft: { name: ui.name, summary: `The front page of ${app.title}: its design, content and menu, served by the realm itself at its own address on gno.land. No hosting needed.${ui.imports.length > 0 ? " It reads live data from your app's realm each time the page is opened." : ""}`, code: ui.code, test: ui.test, ...(ui.imports.length > 0 ? { imports: ui.imports } : {}) },
       ...(say ? { say } : {}),
     }));
     setFile("code");
@@ -145,7 +145,11 @@ export function RealmTab({ onImport, app }: Props) {
         <div className="space-y-2 border-t pt-3" style={{ borderColor: "var(--line)" }}>
           <h3 className="text-sm font-semibold">Put this app's front page on chain</h3>
           <p className="muted text-sm">Turns the pages, design and menu of the app you are building into a small realm that serves them itself, so the app has a home on gno.land with no website to host. Live data and transactions open the app's own realm.</p>
-          <button className="btn" onClick={makeFrontPage} disabled={!app}>{app ? `Generate the front page of ${app.title}` : "Fix the app's problems first"}</button>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn" onClick={() => makeFrontPage(true)} disabled={!app}>{app ? "Generate with live data" : "Fix the app's problems first"}</button>
+            {app && <button className="btn-quiet" onClick={() => makeFrontPage(false)}>Generate the front page of {app.title} without live data</button>}
+          </div>
+          <p className="muted text-xs"><strong>With live data</strong> the page imports your app's realm and shows its own page (lists, details) inside your design each time it is opened. The realm must already be deployed. <strong>Without</strong> it is self-contained, tested here by <code>gno test</code>, and links to the realm instead.</p>
         </div>
         <p className="muted text-xs">AI-written code is not audited. Use it on the testnet, read it before you deploy, and don't put real funds in it.</p>
       </section>
