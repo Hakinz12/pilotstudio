@@ -8,6 +8,9 @@ import { PreviewBoundary } from "../preview/Boundary";
 import { useWallet } from "../wallet";
 import { decodeBlueprint } from "./share";
 import { SITE_GLOBAL } from "./exportSite";
+import { gno } from "../chain";
+import { APPSTORE_REALM_PATH } from "../config";
+import { appIdFromLocation, explainRegistryError, fetchApp } from "../registry/registry";
 import "../index.css";
 
 type Loaded = { blueprint: Blueprint } | { error: string } | undefined;
@@ -25,6 +28,16 @@ async function load(): Promise<Loaded> {
     }
   }
   const hash = location.hash.match(/^#bp=(.+)$/)?.[1];
+  // A short link such as /a/7 names an app stored in the on-chain gallery.
+  const appId = hash ? undefined : appIdFromLocation(location.pathname, location.search);
+  if (appId !== undefined) {
+    try {
+      const got = await fetchApp(gno(), APPSTORE_REALM_PATH, appId);
+      return got.ok ? { blueprint: got.blueprint } : { error: got.message };
+    } catch (e) {
+      return { error: explainRegistryError(e instanceof Error ? e.message : "The app could not be read from the chain.") };
+    }
+  }
   try {
     if (hash) return { blueprint: await decodeBlueprint(hash) };
     // Same browser as the studio: fall back to the blueprint being edited there.

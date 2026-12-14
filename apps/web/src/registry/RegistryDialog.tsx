@@ -22,6 +22,7 @@ import {
   ownerApps,
   parentOf,
   publishProblems,
+  shortAppUrl,
   publishTx,
   unpublishTx,
   updateTx,
@@ -316,6 +317,22 @@ function Publish({ blueprint, wallet, busy, onPublish }: { blueprint: Blueprint;
   );
 }
 
+function CopyShortLink({ id }: { id: number }) {
+  const [done, setDone] = useState(false);
+  const url = shortAppUrl(location.origin, id);
+  return (
+    <button
+      className="btn-quiet"
+      title={url}
+      onClick={() => {
+        void navigator.clipboard.writeText(url).then(() => { setDone(true); setTimeout(() => setDone(false), 1800); }).catch(() => window.prompt("Copy this link:", url));
+      }}
+    >
+      {done ? "Copied" : "Copy short link"}
+    </button>
+  );
+}
+
 function Mine({ blueprint, wallet, busy, onUpdate, onUnpublish }: { blueprint: Blueprint; wallet: WalletState; busy: boolean; onUpdate(a: RegistryApp): void; onUnpublish(a: RegistryApp): void }) {
   const [apps, setApps] = useState<RegistryApp[]>();
   const [error, setError] = useState("");
@@ -350,6 +367,7 @@ function Mine({ blueprint, wallet, busy, onUpdate, onUnpublish }: { blueprint: B
           app={a}
           actions={
             <>
+              <CopyShortLink id={a.id} />
               <button className="btn" disabled={busy} onClick={() => onUpdate(a)}>Update</button>
               <button className="btn-quiet" disabled={busy} onClick={() => onUnpublish(a)}>Unpublish</button>
             </>

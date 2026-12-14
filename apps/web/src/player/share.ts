@@ -44,6 +44,11 @@ export const embedUrl = (url: string): string => url.replace("/player.html#", "/
 const escapeAttr = (text: string): string => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** HTML that puts the finished app inside any web page. */
-export function embedSnippet(url: string, title: string, height = 640): string {
-  return `<iframe src="${escapeAttr(embedUrl(url))}" title="${escapeAttr(title)}" width="100%" height="${height}" style="border:0;border-radius:12px;max-width:640px" loading="lazy" allow="clipboard-write"></iframe>`;
+export const embedSnippet = (url: string, title: string, height = 640): string => iframeHtml(embedUrl(url), title, height);
+
+/** The same for a short link such as https://host/a/7 */
+export const shortEmbedSnippet = (shortUrl: string, title: string, height = 640): string => iframeHtml(`${shortUrl}?embed=1`, title, height);
+
+function iframeHtml(src: string, title: string, height: number): string {
+  return `<iframe src="${escapeAttr(src)}" title="${escapeAttr(title)}" width="100%" height="${height}" style="border:0;border-radius:12px;max-width:640px" loading="lazy" allow="clipboard-write"></iframe>`;
 }

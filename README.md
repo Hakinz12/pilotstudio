@@ -15,7 +15,7 @@
 3. Click **🎨 Look** to pick a colour scheme, font, corner style, page width, accent colour, logo and tagline, and watch the live app update. The **Crowdfunding, designed** template shows a finished look. Collapse the AI chat or the live app to give the graph more room.
 4. Open the **Realm** tab, describe a realm ("a raffle where tickets cost 1 GNOT") and get drafted code, tests and safety checks, plus a script that tests and deploys it.
 5. Press **Ctrl+K** to jump anywhere. Press **Ctrl+Z** to undo.
-6. Click **Share** for a link to the finished app, an `<iframe>` snippet to embed it, and **Download the site (.zip)**: the finished website with its design, ready to host on Vercel or Netlify (works on the published studio, not the dev server).
+6. Click **Share** for a link to the finished app, an `<iframe>` snippet to embed it, a short `/a/N` link once the app is published to the gallery (it loads the app from the chain), and **Download the site (.zip)**: the finished website with its design, ready to host on Vercel or Netlify (works on the published studio, not the dev server).
 7. In the **Realm** tab, **Generate the front page** turns the app's pages and design into a small realm that serves them from its own address on gno.land, with no hosting. It is deterministic (no AI), tested by its own generated tests, and deployed with the same script as any realm.
 8. To send a real transaction you need the [Adena wallet](https://www.adena.app/) on Onyx with a little testnet GNOT from https://faucet.gno.land.
 
@@ -80,8 +80,8 @@ The studio's template gallery expects the realms under the account in `apps/web/
 
 ## Tests
 
-- **Unit tests** (Vitest): 353 across the five packages, run with `pnpm test`.
-- **Browser tests** (Playwright): 37, run with `pnpm e2e`. They run the real app against a fake node, wallet and AI service, covering the ghost preview, apply and undo, share and embed, a Contribute call through the wallet, the Adena network check, and phone layout, collapsing panels, the Problems log with fix sessions, and reading a realm's source before signing, and the app gallery (browse, open a copy, publish, fork, like, unpublish).
+- **Unit tests** (Vitest): 357 across the five packages, run with `pnpm test`.
+- **Browser tests** (Playwright): 39, run with `pnpm e2e`. They run the real app against a fake node, wallet and AI service, covering the ghost preview, apply and undo, share and embed, a Contribute call through the wallet, the Adena network check, and phone layout, collapsing panels, the Problems log with fix sessions, and reading a realm's source before signing, and the app gallery (browse, open a copy, publish, fork, like, unpublish).
 - **CI** runs type checks, unit tests, the build and the browser tests on every push (`.github/workflows/ci.yml`).
 
 The browser tests use fakes. They do not replace trying the live app with a real wallet.
@@ -115,7 +115,9 @@ PilotStudio was built by one developer working with an AI coding assistant (Clau
 
 PilotStudio also uses AI at runtime: the assistant in the chat calls a language model you configure. The chat can only propose changes to a blueprint. The **Realm** tab can draft a new Gno realm with tests; it is checked and then you deploy it yourself with a script. Neither holds keys or sends transactions.
 
-<!-- Add before submitting: link to a confirmed Onyx transaction made from the live app. -->
+## Verified on chain
+
+A transaction sent from PilotStudio on the Onyx testnet (publishing the DAO app to the on-chain gallery): [286f8348…a178d48 on GnoScan](https://gnoscan.io/transactions/details?chainId=onyx-1&txhash=286f83484cd62e60dc59a8efae24c2323c7320cb79a987add38788a14a178d48).
 
 ## Credits
 

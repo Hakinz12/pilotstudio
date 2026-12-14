@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import type { Blueprint } from "@pilotstudio/blueprint";
 import { downloadSite } from "../player/exportSite";
-import { embedSnippet, embedUrl } from "../player/share";
+import { gno } from "../chain";
+import { APPSTORE_REALM_PATH } from "../config";
+import { embedSnippet, embedUrl, shortEmbedSnippet } from "../player/share";
+import { ownerApps, publishedAs, shortAppUrl } from "../registry/registry";
 
 interface Props {
   name: string;
@@ -9,6 +12,10 @@ interface Props {
   blueprint?: Blueprint;
   /** Link to the finished app, or undefined while it is still being built. */
   url: string | undefined;
+  /** The connected wallet's address, used to find this app among the person's published apps. */
+  owner?: string | undefined;
+  /** Opens the gallery's publish tab. */
+  onPublish?(): void;
   onClose(): void;
 }
 
@@ -39,7 +46,20 @@ function CopyRow({ label, value, multiline }: { label: string; value: string; mu
 }
 
 /** Share the finished app as a link, or embed it in any page with an iframe. */
-export function ShareDialog({ name, blueprint, url, onClose }: Props) {
+export function ShareDialog({ name, blueprint, url, owner, onPublish, onClose }: Props) {
+  // A published app has a short link that reads it from the chain; look for it quietly, since it is only a convenience.
+  const [short, setShort] = useState<string>();
+  useEffect(() => {
+    if (!owner) return;
+    let live = true;
+    ownerApps(gno(), APPSTORE_REALM_PATH, owner)
+      .then((apps) => {
+        const found = publishedAs(apps, name);
+        if (live && found) setShort(shortAppUrl(location.origin, found.id));
+      })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, [owner, name]);
   const [exporting, setExporting] = useState<"idle" | "busy" | "done">("idle");
   const [exportError, setExportError] = useState<string>();
   const download = async () => {
@@ -74,7 +94,21 @@ export function ShareDialog({ name, blueprint, url, onClose }: Props) {
           <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>Fix the blueprint problems first, then you can share the app.</p>
         ) : (
           <>
-            <CopyRow label="App link" value={url} />
+            {short ? (
+              <>
+                <CopyRow label="Short link (stored on the Gno chain)" value={short} />
+                <CopyRow label="Embed with the short link" value={shortEmbedSnippet(short, name)} multiline />
+                <p className="muted text-xs">It always shows the version you published. After changing the app, use Update in the gallery's "My published apps".</p>
+              </>
+            ) : (
+              onPublish && (
+                <p className="muted text-xs">
+                  Want a short link instead of this long one? Publish the app to the on-chain gallery and it gets one.{" "}
+                  <button className="underline" onClick={onPublish}>Publish to the gallery</button>
+                </p>
+              )
+            )}
+            <CopyRow label="App link (the whole app is inside it)" value={url} />
             <CopyRow label="Embed in a web page" value={embedSnippet(url, name)} multiline />
             <div className="flex flex-wrap gap-2">
               <a className="btn" href={url} target="_blank" rel="noopener noreferrer">Open app</a>

@@ -237,3 +237,17 @@ export function rememberParent(projectId: string, parent: Parent): void {
 
 /** The address of the realm page for an app, on the explorer. */
 export const appPageUrl = (explorerBase: string, realmPath: string, id: number): string => `${explorerBase}${realmPath.replace(/^gno\.land/, "")}:app/${id}`;
+
+/** Short address of a published app: it opens the finished app, read from the chain. `/a/7` is rewritten to the player. */
+export const shortAppUrl = (origin: string, id: number): string => `${origin.replace(/\/+$/, "")}/a/${id}`;
+
+/** Which gallery app an address of the player asks for: `/a/7` (hosted) or `?app=7` (any server). */
+export function appIdFromLocation(pathname: string, search: string): number | undefined {
+  const m = pathname.match(/^\/a\/(\d{1,9})\/?$/) ?? search.match(/[?&]app=(\d{1,9})(?:&|$)/);
+  const id = m ? Number(m[1]) : NaN;
+  return Number.isSafeInteger(id) && id > 0 ? id : undefined;
+}
+
+/** The app with this exact name among a person's published apps, newest first, if any. */
+export const publishedAs = (apps: RegistryApp[], name: string): RegistryApp | undefined =>
+  [...apps].sort((a, b) => b.id - a.id).find((a) => a.name === name.trim());

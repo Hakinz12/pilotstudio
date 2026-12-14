@@ -203,3 +203,31 @@ describe("explainRegistryError", () => {
     expect(explainRegistryError("Cancelled. Nothing was sent.")).toBe("Cancelled. Nothing was sent.");
   });
 });
+
+describe("short links", () => {
+  const app = (id: number, name: string) => ({ id, name, owner: "g1x", description: "", likes: 0, forks: 0, version: 1, size: 1, forkOf: 0, realmPath: "", updated: 0 }) as never;
+
+  it("builds a short address without doubled slashes", async () => {
+    const { shortAppUrl } = await import("./registry");
+    expect(shortAppUrl("https://pilotstudio.vercel.app", 7)).toBe("https://pilotstudio.vercel.app/a/7");
+    expect(shortAppUrl("https://pilotstudio.vercel.app/", 12)).toBe("https://pilotstudio.vercel.app/a/12");
+  });
+
+  it("reads the app number from /a/7 or ?app=7 and nothing else", async () => {
+    const { appIdFromLocation } = await import("./registry");
+    expect(appIdFromLocation("/a/7", "")).toBe(7);
+    expect(appIdFromLocation("/a/7/", "")).toBe(7);
+    expect(appIdFromLocation("/player.html", "?embed=1&app=12")).toBe(12);
+    expect(appIdFromLocation("/player.html", "?app=3")).toBe(3);
+    for (const [path, search] of [["/a/0", ""], ["/a/x", ""], ["/a/7/extra", ""], ["/player.html", "?app=-1"], ["/player.html", "?app=1e3"], ["/", ""], ["/a/99999999999", ""]] as const) {
+      expect(appIdFromLocation(path, search)).toBeUndefined();
+    }
+  });
+
+  it("finds a person's published app by name, preferring the newest", async () => {
+    const { publishedAs } = await import("./registry");
+    const apps = [app(2, "Crowdfund"), app(5, "Crowdfund"), app(3, "Poll")];
+    expect(publishedAs(apps, " Crowdfund ")?.id).toBe(5);
+    expect(publishedAs(apps, "Raffle")).toBeUndefined();
+  });
+});

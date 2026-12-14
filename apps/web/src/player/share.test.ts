@@ -27,3 +27,12 @@ describe("embedding", () => {
     expect(html.startsWith("<iframe ")).toBe(true);
   });
 });
+
+describe("short embedding", () => {
+  it("embeds a short link in embed mode", async () => {
+    const { shortEmbedSnippet } = await import("./share");
+    const html = shortEmbedSnippet("https://pilotstudio.vercel.app/a/7", "My <app>");
+    expect(html).toContain('src="https://pilotstudio.vercel.app/a/7?embed=1"');
+    expect(html).toContain('title="My &lt;app&gt;"');
+  });
+});

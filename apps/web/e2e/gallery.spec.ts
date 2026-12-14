@@ -159,3 +159,38 @@ test("a link to a gallery app still opens it and explains when the realm cannot 
   await gallery.getByRole("button", { name: "Try again" }).click();
   await expect(gallery.getByRole("article", { name: "Gallery app Tavern tips" })).toBeVisible();
 });
+
+test("a published app has a short link in Share, and the same app opens from that short address", async ({ page, fakes }) => {
+  await page.goto("/");
+  await waitForStudio(page);
+  await stockGallery(page, fakes, "Crowdfund");
+
+  // Not connected yet: no short link, only a hint.
+  await page.getByRole("button", { name: "Share" }).click();
+  const share = page.getByRole("dialog", { name: "Share and embed" });
+  await expect(share.getByText("Want a short link instead of this long one?")).toBeVisible();
+  await expect(share.getByLabel(/Short link/)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  // Connect, then Share finds the app this person published under the same name.
+  const gallery = await openGallery(page);
+  await gallery.getByRole("button", { name: "My published apps" }).click();
+  await gallery.getByRole("button", { name: "Connect Adena" }).click();
+  await expect(gallery.getByRole("article", { name: "Gallery app Crowdfund" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Share" }).click();
+  const short = share.getByLabel("Short link (stored on the Gno chain)");
+  await expect(short).toHaveValue(/\/a\/1$/);
+  await expect(share.getByLabel("Embed with the short link")).toHaveValue(/src="[^"]+\/a\/1\?embed=1"/);
+  await expect(share.getByLabel("App link (the whole app is inside it)")).toHaveValue(/player\.html#bp=/);
+
+  // The short address reads the app from the chain (the dev server has no /a/ rewrite, so the query form is used).
+  const player = await page.context().newPage();
+  await player.goto("/player.html?app=1");
+  await expect(player.getByRole("heading", { name: "Crowdfund" }).first()).toBeVisible();
+});
+
+test("a short link to an app that is not in the gallery says so", async ({ page }) => {
+  await page.goto("/player.html?app=404");
+  await expect(page.getByRole("alert")).toContainText("That app is not in the gallery");
+});
