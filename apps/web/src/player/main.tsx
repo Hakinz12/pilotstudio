@@ -3,6 +3,7 @@ import { compileBlueprint } from "@pilotstudio/runtime";
 import { StrictMode, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Preview } from "../preview/Preview";
+import { surfaceStyle, themed } from "../preview/look";
 import { PreviewBoundary } from "../preview/Boundary";
 import { useWallet } from "../wallet";
 import { decodeBlueprint } from "./share";
@@ -36,8 +37,28 @@ function Player() {
     if (loaded && "blueprint" in loaded) document.title = loaded.blueprint.name;
   }, [loaded]);
 
+  // A themed app paints the whole page, not only its own box.
+  const look = compiled?.ok ? compiled.app.look : undefined;
+  useEffect(() => {
+    if (!look || !themed(look)) return;
+    const style = surfaceStyle(look) as Record<string, string>;
+    const root = document.documentElement;
+    const names: string[] = [];
+    for (const [k, v] of Object.entries(style)) {
+      if (k.startsWith("--")) { root.style.setProperty(k, v); names.push(k); }
+    }
+    root.style.colorScheme = style["colorScheme"] ?? "";
+    document.body.style.background = "var(--bg)";
+    return () => {
+      for (const k of names) root.style.removeProperty(k);
+      root.style.colorScheme = "";
+      document.body.style.background = "";
+    };
+  }, [look]);
+  const wide = look?.width === "wide";
+
   return (
-    <main className={EMBED ? "mx-auto max-w-2xl p-2" : "mx-auto max-w-2xl p-4"}>
+    <main className={`mx-auto ${wide ? "max-w-6xl" : "max-w-2xl"} ${EMBED ? "p-2" : "p-4"}`}>
       {!loaded && <p className="muted">Loading…</p>}
       {loaded && "error" in loaded && (
         <div role="alert" className="card">

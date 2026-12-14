@@ -71,6 +71,9 @@ export type RuntimeElement =
       children: RuntimeElement[];
     }
   | { kind: "list" | "card"; id: string; label: string; source?: Source; itemLink?: RuntimeLink; children: RuntimeElement[] }
+  | { kind: "hero"; id: string; label: string; body?: string; image?: string; cta?: string; navigateTo?: RuntimeLink }
+  | { kind: "image"; id: string; label: string; image?: string }
+  | { kind: "callout"; id: string; label: string; body?: string; tone: "info" | "success" | "warning" }
   | { kind: "nav"; id: string; label: string; links: RuntimeLink[] }
   | {
       kind: "form";
@@ -109,6 +112,10 @@ export interface AppLook {
   accent?: string;
   tagline?: string;
   logo?: string;
+  theme?: "studio" | "midnight" | "paper" | "forest" | "sunset" | "ocean";
+  font?: "sans" | "serif" | "rounded" | "mono";
+  radius?: "sharp" | "soft" | "round";
+  width?: "narrow" | "wide";
 }
 
 export interface RuntimeApp {

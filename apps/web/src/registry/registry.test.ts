@@ -5,6 +5,7 @@ import {
   MAX_APP_BYTES,
   appPageUrl,
   compactJson,
+  explainRegistryError,
   estimateDepositUgnot,
   fetchApp,
   forkTx,
@@ -185,4 +186,20 @@ describe("where an app came from", () => {
 
 it("links to an app's own page on the explorer", () => {
   expect(appPageUrl("https://onyx.testnets.gno.land", REALM, 4)).toBe(`https://onyx.testnets.gno.land/r/g1ftlysm769gg8zzda6egdq3jr8n9jmkkdgwqmyw/appstore:app/4`);
+});
+
+describe("explainRegistryError", () => {
+  it("turns a missing-realm error from the node or from Adena into one plain sentence", () => {
+    const node = "Data: vm.InvalidPkgPathError{abciError:vm.abciError{}} Msg Traces: 0 /gnoroot/errors.go:89 - package not found: gno.land/r/g1x/appstore";
+    const adena = "ERROR: /std.InternalError: recovered: unexpected node with location gno.land/r/g1x/appstore:0:0";
+    const lagging = 'package "gno.land/r/g1x/appstore" is not available';
+    for (const text of [node, adena, lagging]) expect(explainRegistryError(text)).toMatch(/cannot be found on this network/);
+    expect(explainRegistryError(node)).not.toContain("vm.");
+  });
+
+  it("explains a slow node and leaves other messages alone", () => {
+    expect(explainRegistryError("The RPC node did not answer in time.")).toMatch(/did not answer/);
+    expect(explainRegistryError("Post ...: context deadline exceeded")).toMatch(/did not answer/);
+    expect(explainRegistryError("Cancelled. Nothing was sent.")).toBe("Cancelled. Nothing was sent.");
+  });
 });

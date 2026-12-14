@@ -424,7 +424,7 @@ function NodeInspector({ node, issues, run, clear }: { node: BlueprintNode; issu
       </label>
       {node.type === "application" && (
         <LookEditor
-          value={{ accent: node.props.accent, tagline: node.props.tagline ?? "", logo: node.props.logo ?? "" }}
+          value={{ accent: node.props.accent, tagline: node.props.tagline ?? "", logo: node.props.logo ?? "", theme: node.props.theme, font: node.props.font, radius: node.props.radius, width: node.props.width }}
           onChange={(next) => {
             const clean = Object.fromEntries(Object.entries(next).map(([k, v]) => [k, v === "" ? undefined : v]));
             run((bp) => updateNode(bp, node.id, { props: clean }));

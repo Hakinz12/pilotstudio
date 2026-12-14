@@ -12,6 +12,7 @@ import {
   MAX_APP_BYTES,
   appPageUrl,
   compactJson,
+  explainRegistryError,
   estimateDepositUgnot,
   fetchApp,
   forkTx,
@@ -60,7 +61,7 @@ function useSender(wallet: WalletState) {
       } catch (error) {
         const raw = error instanceof Error && error.message ? error.message : `${label} failed.`;
         reportProblem({ source: "Transaction", subject: label, detail: raw });
-        return { ok: false, message: raw };
+        return { ok: false, message: explainRegistryError(raw) };
       } finally {
         setConfirming(undefined);
         setBusy(false);
@@ -108,7 +109,7 @@ export function RegistryDialog({ blueprint, wallet, tab: initialTab, focusId, on
       if (!got.ok) return setNote({ kind: "error", text: got.message });
       onOpenCopy(got.blueprint, { id: app.id, name: app.name });
     } catch (error) {
-      setNote({ kind: "error", text: error instanceof Error ? error.message : "Could not read the app from the chain." });
+      setNote({ kind: "error", text: explainRegistryError(error instanceof Error ? error.message : "Could not read the app from the chain.") });
     }
   };
 
@@ -231,7 +232,7 @@ function Browse({ focusId, busy, onOpen, onLike }: { focusId: number | undefined
       setMore(page.length === PAGE_SIZE);
       setState("ready");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "The gallery could not be read.");
+      setError(explainRegistryError(e instanceof Error ? e.message : "The gallery could not be read."));
       setState("error");
     }
   }, []);
@@ -255,7 +256,7 @@ function Browse({ focusId, busy, onOpen, onLike }: { focusId: number | undefined
       {linked && <AppCard app={linked} actions={actions(linked)} highlight />}
       {state === "error" && (
         <div role="alert" className="space-y-2 text-sm" style={{ color: "var(--danger)" }}>
-          <p>The gallery could not be read: {error}</p>
+          <p>{error}</p>
           <button className="btn-quiet" onClick={() => void load(0)}>Try again</button>
         </div>
       )}
@@ -325,7 +326,7 @@ function Mine({ blueprint, wallet, busy, onUpdate, onUnpublish }: { blueprint: B
     let live = true;
     ownerApps(gno(), APPSTORE_REALM_PATH, owner)
       .then((list) => live && setApps(list))
-      .catch((e: unknown) => live && setError(e instanceof Error ? e.message : "Could not read your apps."));
+      .catch((e: unknown) => live && setError(explainRegistryError(e instanceof Error ? e.message : "Could not read your apps.")));
     return () => { live = false; };
   }, [owner]);
 

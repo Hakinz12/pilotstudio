@@ -80,7 +80,7 @@ body {
 }
 .btn-quiet:hover:not(:disabled) { background: var(--panel-2); }
 .btn-quiet:disabled { opacity: 0.4; cursor: not-allowed; }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 0.75rem; padding: 1rem; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: calc(var(--radius) * 1.5); padding: 1rem; }
 .input {
   width: 100%;
   background: var(--panel-2);
@@ -183,6 +183,7 @@ body {
 .seg { display: inline-flex; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 2px; }
 .seg button { padding: 0.2rem 0.7rem; border-radius: 0.375rem; font-size: 0.8125rem; color: var(--muted); }
 .seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+.dock-scroll { max-height: min(45vh, 20rem); overflow-y: auto; }
 .dock { position: absolute; left: 50%; bottom: 1rem; transform: translateX(-50%); width: min(34rem, calc(100% - 2rem)); z-index: 10; }
 .count-badge { background: var(--danger); color: #fff; border-radius: 999px; font-size: 0.68rem; padding: 0 0.4rem; min-width: 1.1rem; text-align: center; font-weight: 600; }
 

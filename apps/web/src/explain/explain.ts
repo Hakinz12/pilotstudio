@@ -28,6 +28,15 @@ export function explainApp(app: RuntimeApp): Explanation {
         case "custom":
           if (el.label.trim()) say(`Shows the text "${el.label}".`);
           break;
+        case "hero":
+          say(`A large banner with the headline "${el.label}"${el.cta && el.navigateTo ? ` and a "${el.cta}" button to ${el.navigateTo.label}` : ""}.`);
+          break;
+        case "image":
+          say(`A picture${el.label ? ` (${el.label})` : ""}.`);
+          break;
+        case "callout":
+          say(`A highlighted note: "${el.label}".`);
+          break;
         case "nav":
           say(`A menu linking to ${el.links.map((l) => l.label).join(", ") || "other pages"}.`);
           break;

@@ -26,6 +26,7 @@ import { typeLabel } from "./canvas/describe";
 import { IconApp, IconChat, IconCode, IconInfo, IconGraph, IconLink, IconMore, Logo } from "./shell/icons";
 import { ProjectsDialog } from "./projects/ProjectsDialog";
 import { RegistryDialog } from "./registry/RegistryDialog";
+import { useGalleryStatus } from "./registry/useGalleryStatus";
 import { rememberParent, type Parent } from "./registry/registry";
 import { useProjects } from "./store";
 import { useTheme } from "./theme";
@@ -68,6 +69,9 @@ export function App() {
   const [focus, setFocus] = useState<{ id: string; seq: number }>();
   const [drawer, setDrawer] = useState(false);
   const [look, setLook] = useState(false);
+  const galleryStatus = useGalleryStatus();
+  const galleryDown = galleryStatus === "unavailable";
+  const galleryNote = "The gallery realm cannot be found on this network right now.";
   // The app gallery. A link such as /?app=3 (from the realm's own page) opens it on that app.
   const [registry, setRegistry] = useState<{ tab: "browse" | "publish" | "mine"; focusId?: number } | undefined>(() => {
     try {
@@ -175,8 +179,8 @@ export function App() {
     { id: "act-open", title: "Open the finished app", group: "Action", keywords: "player launch", run: openApp },
     { id: "act-share", title: "Share and embed…", group: "Action", keywords: "iframe snippet link publish", run: openShare },
     { id: "act-copy", title: "Copy app link", group: "Action", keywords: "share url", run: copyLink },
-    { id: "act-gallery", title: "Browse the app gallery…", group: "Action", keywords: "registry store fork published apps community", run: () => setRegistry({ tab: "browse" }) },
-    { id: "act-publish", title: "Publish this app to the gallery…", group: "Action", keywords: "registry store share on chain fork", run: () => setRegistry({ tab: "publish" }) },
+    { id: "act-gallery", title: `Browse the app gallery…${galleryDown ? " (not responding)" : ""}`, group: "Action", keywords: "registry store fork published apps community", run: () => setRegistry({ tab: "browse" }) },
+    { id: "act-publish", title: `Publish this app to the gallery…${galleryDown ? " (not responding)" : ""}`, group: "Action", keywords: "registry store share on chain fork", run: () => setRegistry({ tab: "publish" }) },
     { id: "act-new", title: "New project…", group: "Action", keywords: "create template", run: () => setProjectsOpen("new") },
     { id: "act-projects", title: "Switch project…", group: "Action", keywords: "open my projects", run: () => setProjectsOpen("mine") },
     { id: "act-import", title: "Import a realm…", group: "Action", keywords: "gno.land path", run: () => setImporting({}) },
@@ -240,7 +244,14 @@ export function App() {
             <button className="btn-quiet !border-transparent !px-2" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={redo}>↷</button>
           </div>
           <button className="btn-quiet hidden md:inline-flex" onClick={() => setPalette(true)} aria-label="Open command palette" title="Command palette (Ctrl+K)">Search <span className="chip mono ml-1">Ctrl K</span></button>
-          <button className="btn-quiet hidden lg:inline-flex" onClick={() => setRegistry({ tab: "browse" })} title="Apps published on the Gno chain">Gallery</button>
+          <button
+            className="btn-quiet hidden lg:inline-flex"
+            onClick={() => setRegistry({ tab: "browse" })}
+            title={galleryDown ? galleryNote : "Apps published on the Gno chain"}
+            style={galleryDown ? { opacity: 0.6 } : undefined}
+          >
+            Gallery{galleryDown && <span className="chip ml-1.5">not responding</span>}
+          </button>
           <button className="btn-quiet hidden lg:inline-flex" onClick={openShare}>{copied ? "Link copied" : "Share"}</button>
           {walletLabel ? (
             <span className="chip mono hidden sm:inline-flex" title="Connected wallet"><span className="dot dot-ok" />{walletLabel}</span>
@@ -256,7 +267,7 @@ export function App() {
                 <button role="menuitem" className="tree-row" onClick={() => setProjectsOpen("mine")}>Projects…</button>
                 <button role="menuitem" className="tree-row" disabled={!compiled.ok} onClick={openApp}>Open app</button>
                 <button role="menuitem" className="tree-row" onClick={() => setImporting({})}>Import realm</button>
-                <button role="menuitem" className="tree-row" onClick={() => setRegistry({ tab: "browse" })}>App gallery…</button>
+                <button role="menuitem" className="tree-row" title={galleryDown ? galleryNote : undefined} onClick={() => setRegistry({ tab: "browse" })}>App gallery…{galleryDown ? " (not responding)" : ""}</button>
                 <button role="menuitem" className="tree-row lg:hidden" onClick={openShare}>Share and embed…</button>
                 <button role="menuitem" className="tree-row sm:hidden" onClick={() => void wallet.connect()}>{walletLabel ?? "Connect Adena"}</button>
                 <button role="menuitem" className="tree-row" onClick={() => setWelcome(true)}>Welcome tour</button>
@@ -339,7 +350,7 @@ export function App() {
 
             <main className="relative min-h-0 min-w-0 flex-1 p-3">
               {centreView === "graph" ? graph : centreView === "json" ? codePane : centreView === "realm" ? realmPane : <div className="h-full overflow-y-auto">{explainPane}</div>}
-              {!layout.chatOpen && centreView === "graph" && <ChatDock chat={chat} />}
+              {!layout.chatOpen && centreView === "graph" && <ChatDock chat={chat} onOpenChat={() => setSize("chatOpen", true)} />}
             </main>
 
             {layout.appOpen ? (

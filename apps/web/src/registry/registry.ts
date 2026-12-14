@@ -80,6 +80,29 @@ export const formatDeposit = (ugnot: bigint): string => {
   return text.includes(".") ? text.replace(/(\.\d{1,2})\d*$/, "$1") : text;
 };
 
+// ---- when the gallery cannot be reached ------------------------------------------------------------
+
+/** What the chain says when it cannot find or load a realm, as the node and Adena word it. */
+const MISSING_REALM = /package not found|is not available|InvalidPkgPath|unexpected node with location/i;
+
+/** True when an error means "the node cannot find the gallery realm", as opposed to a slow or failing node. */
+export const isMissingRealm = (message: string): boolean => MISSING_REALM.test(message);
+
+/**
+ * A short, plain reason for a failed gallery read or publish. Chain errors are long and mostly say the same
+ * thing: the node cannot see the gallery realm. That happens when it is not deployed on this network, and
+ * also when the node's view of recent deploys lags behind the chain.
+ */
+export function explainRegistryError(message: string): string {
+  if (MISSING_REALM.test(message)) {
+    return "The gallery realm cannot be found on this network right now. It may not be deployed here yet, or the node may be slow to show recent deploys. Try again in a few minutes.";
+  }
+  if (/did not answer in time|Could not reach|deadline exceeded/i.test(message)) {
+    return "The Gno node did not answer in time. It is sometimes slow; try again in a moment.";
+  }
+  return message;
+}
+
 // ---- reading ------------------------------------------------------------------------------------
 
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);

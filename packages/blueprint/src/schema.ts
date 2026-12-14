@@ -37,6 +37,14 @@ export type EdgeType = (typeof EDGE_TYPES)[number];
 
 /** Gno function parameter types the generators can build forms and calls for. Anything else needs manual configuration. */
 export const PARAM_TYPES = ["string", "int", "int64", "bool", "address"] as const;
+/** Whole-app design choices. The finished app and any exported site read these; the canvas never does. */
+export const THEMES = ["studio", "midnight", "paper", "forest", "sunset", "ocean"] as const;
+export const FONTS = ["sans", "serif", "rounded", "mono"] as const;
+export const RADII = ["sharp", "soft", "round"] as const;
+export const WIDTHS = ["narrow", "wide"] as const;
+export const COMPONENT_KINDS = ["text", "button", "list", "card", "custom", "hero", "image", "callout"] as const;
+export const CALLOUT_TONES = ["info", "success", "warning"] as const;
+
 export const FIELD_KINDS = ["text", "number", "textarea", "gnot", "checkbox", "hidden"] as const;
 
 export const ONYX_NETWORK = {
@@ -97,9 +105,31 @@ export const propsSchemas = {
     tagline: shortText.optional(),
     /** One emoji or a few letters shown beside the name. Plain text only. */
     logo: z.string().max(8).optional(),
+    /** Colour scheme of the finished app: surfaces, text and lines. `accent` still sets the brand colour on top. */
+    theme: z.enum(THEMES).optional(),
+    font: z.enum(FONTS).optional(),
+    /** Corner roundness of cards, buttons and inputs. */
+    radius: z.enum(RADII).optional(),
+    /** `wide` lets the site use a desktop-sized column instead of a narrow one. */
+    width: z.enum(WIDTHS).optional(),
   }),
   page: z.strictObject({ route, title }),
-  component: z.strictObject({ kind: z.enum(["text", "button", "list", "card", "custom"]), label: shortText }),
+  component: z.strictObject({
+    kind: z.enum(COMPONENT_KINDS),
+    /** The text of a text or button; the headline of a hero; the title of a callout; the alt text of an image. */
+    label: shortText,
+    /** Supporting paragraph of a hero or callout. Plain text. */
+    body: z.string().max(400).optional(),
+    /** An https address of a picture, for an image or the backdrop of a hero. */
+    image: z
+      .string()
+      .max(300)
+      .regex(/^https:\/\/[^\s"'<>()]+$/, "must be an https:// address")
+      .optional(),
+    /** Label of the button on a hero. It opens the page the component navigates to. */
+    cta: shortText.optional(),
+    tone: z.enum(CALLOUT_TONES).optional(),
+  }),
   navigation: z.strictObject({ label: shortText }),
   form: z.strictObject({ fields: z.array(field).max(20), submitLabel: title }),
   state: z.strictObject({ key: identifier, valueType: z.enum(["string", "number", "boolean", "json"]) }),

@@ -31,7 +31,7 @@ export interface Fakes {
   /** How many times the AI endpoint was called. */
   ai: { calls: number };
   /** The apps the fake app gallery holds, and the text its AppJSON hands out (a tests sets it to a real app). */
-  gallery: { apps: Record<string, unknown>[]; blueprint: string };
+  gallery: { apps: Record<string, unknown>[]; blueprint: string; /** Answers every gallery query like a node that cannot find the realm. */ missing: boolean };
 }
 
 export const test = base.extend<{ fakes: Fakes }>({
@@ -39,7 +39,7 @@ export const test = base.extend<{ fakes: Fakes }>({
     const fakes: Fakes = {
       wallet: { network: "onyx-1", calls: [] },
       ai: { calls: 0 },
-      gallery: { apps: [app(2, "Tavern tips", SOMEONE, { likes: 3, forkOf: 1 }), app(1, "Crowdfund", OWNER, { forks: 1 })], blueprint: "{}" },
+      gallery: { apps: [app(2, "Tavern tips", SOMEONE, { likes: 3, forkOf: 1 }), app(1, "Crowdfund", OWNER, { forks: 1 })], blueprint: "{}", missing: false },
     };
     await context.route("**/rpc", async (route) => {
       const body = JSON.parse(route.request().postData() ?? "{}") as { id?: number; params?: { path?: string; data?: string } };
@@ -49,6 +49,11 @@ export const test = base.extend<{ fakes: Fakes }>({
         const text = query.endsWith(".gno") ? CROWDFUND_SOURCE : "crowdfund.gno\ncrowdfund_test.gno\n";
         const reply = Buffer.from(text).toString("base64");
         await route.fulfill({ json: { jsonrpc: "2.0", id: body.id, result: { response: { ResponseBase: { Data: reply } } } } });
+        return;
+      }
+      if (fakes.gallery.missing && /appstore\./.test(query)) {
+        const log = `--= Error =--\nData: vm.InvalidPkgPathError{abciError:vm.abciError{}}\nMsg Traces:\n    0  /gnoroot/errors.go:89 - package not found: ${query.split(".")[0]}\nStack Trace:\n--= /Error =--`;
+        await route.fulfill({ json: { jsonrpc: "2.0", id: body.id, result: { response: { ResponseBase: { Error: { "@type": "/std.Error" }, Data: null, Log: log } } } } });
         return;
       }
       const reply = async (payload: unknown) => {

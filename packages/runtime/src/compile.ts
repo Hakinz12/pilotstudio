@@ -167,6 +167,22 @@ export function compileBlueprint(bp: Blueprint): CompileResult {
               children,
             };
           }
+          case "hero": {
+            const link = firstLink(node.id);
+            return {
+              kind: "hero",
+              id: node.id,
+              label,
+              ...(node.props.body ? { body: node.props.body } : {}),
+              ...(node.props.image ? { image: node.props.image } : {}),
+              ...(node.props.cta ? { cta: node.props.cta } : {}),
+              ...(link ? { navigateTo: link } : {}),
+            };
+          }
+          case "image":
+            return { kind: "image", id: node.id, label, ...(node.props.image ? { image: node.props.image } : {}) };
+          case "callout":
+            return { kind: "callout", id: node.id, label, ...(node.props.body ? { body: node.props.body } : {}), tone: node.props.tone ?? "info" };
           default:
             return { kind: node.props.kind === "custom" ? "custom" : "text", id: node.id, label, children };
         }
@@ -271,6 +287,10 @@ export function compileBlueprint(bp: Blueprint): CompileResult {
         ...(application.props.accent ? { accent: application.props.accent } : {}),
         ...(application.props.tagline ? { tagline: application.props.tagline } : {}),
         ...(application.props.logo ? { logo: application.props.logo } : {}),
+        ...(application.props.theme ? { theme: application.props.theme } : {}),
+        ...(application.props.font ? { font: application.props.font } : {}),
+        ...(application.props.radius ? { radius: application.props.radius } : {}),
+        ...(application.props.width ? { width: application.props.width } : {}),
       },
       network: bp.network,
       homePageId: home?.id,

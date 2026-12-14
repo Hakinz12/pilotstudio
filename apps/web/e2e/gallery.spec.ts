@@ -121,3 +121,41 @@ test("liking an app sends a Like call", async ({ page }) => {
   await expect(gallery.getByText('Liked "Tavern tips".')).toBeVisible();
   expect((await calls(page))[0]).toMatchObject({ func: "Like", args: ["2"] });
 });
+
+test("when the node cannot find the gallery realm, the Gallery stays visible, marked as not responding", async ({ page, fakes }) => {
+  fakes.gallery.missing = true;
+  await page.goto("/");
+  await waitForStudio(page);
+  const button = page.getByRole("button", { name: /^Gallery/ });
+  await expect(button).toContainText("not responding");
+  await expect(button).toHaveAttribute("title", /cannot be found on this network/);
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("dialog", { name: "Command palette" })).toBeVisible();
+  await page.keyboard.type("gallery");
+  await expect(page.getByText("Browse the app gallery… (not responding)")).toBeVisible();
+  await page.keyboard.press("Escape");
+  // Clicking it explains instead of failing silently, and it recovers when the node does.
+  await button.click();
+  const gallery = page.getByRole("dialog", { name: "App gallery" });
+  await expect(gallery.getByRole("alert")).toContainText("cannot be found on this network right now");
+});
+
+test("a healthy gallery is not marked", async ({ page }) => {
+  await page.goto("/");
+  await waitForStudio(page);
+  await expect(page.getByRole("button", { name: "Gallery" })).toBeVisible();
+  await expect(page.getByText("not responding")).toHaveCount(0);
+});
+
+test("a link to a gallery app still opens it and explains when the realm cannot be found", async ({ page, fakes }) => {
+  fakes.gallery.missing = true;
+  await page.goto("/?app=2");
+  await waitForStudio(page);
+  const gallery = page.getByRole("dialog", { name: "App gallery" });
+  await expect(gallery.getByRole("alert")).toContainText("cannot be found on this network right now");
+  await expect(gallery.getByRole("alert")).not.toContainText("InvalidPkgPath");
+  // It recovers when the node does: Try again reads the gallery again.
+  fakes.gallery.missing = false;
+  await gallery.getByRole("button", { name: "Try again" }).click();
+  await expect(gallery.getByRole("article", { name: "Gallery app Tavern tips" })).toBeVisible();
+});

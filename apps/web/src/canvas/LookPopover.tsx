@@ -26,7 +26,7 @@ export function LookPopover({ blueprint, onChange, onClose }: Props) {
           <button className="rail-btn !h-7 !w-7" aria-label="Close look" onClick={onClose}>✕</button>
         </div>
         <LookEditor
-          value={{ accent: app.props.accent, tagline: app.props.tagline ?? "", logo: app.props.logo ?? "" }}
+          value={{ accent: app.props.accent, tagline: app.props.tagline ?? "", logo: app.props.logo ?? "", theme: app.props.theme, font: app.props.font, radius: app.props.radius, width: app.props.width }}
           onChange={(next) => {
             const clean = Object.fromEntries(Object.entries(next).map(([k, v]) => [k, v === "" ? undefined : v]));
             try {

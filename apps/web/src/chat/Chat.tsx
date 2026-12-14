@@ -1,4 +1,4 @@
-import { useEffect, useRef, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ChatApi } from "./useChat";
 
 const SUGGESTIONS = ["What does this app do?", "Add an About page with a link in the menu", "Add a Refund button to the campaign page"];
@@ -88,15 +88,38 @@ export function Chat({ chat }: { chat: ChatApi }) {
   );
 }
 
-/** Shown at the bottom of the graph while the chat panel is collapsed: the waiting proposal, if any, and a one-line composer. */
-export function ChatDock({ chat }: { chat: ChatApi }) {
+/** A reply longer than this is cut to a short preview in the dock; the full text is in the chat panel. */
+const DOCK_PREVIEW_CHARS = 220;
+
+/**
+ * Shown at the bottom of the graph while the chat panel is collapsed: the waiting proposal, if any, the latest
+ * reply as a short preview, and a one-line composer. Nothing here may grow past a fraction of the screen, however
+ * long the assistant's answer is, so the graph stays usable; the full reply is one click away.
+ */
+export function ChatDock({ chat, onOpenChat }: { chat: ChatApi; onOpenChat: () => void }) {
   const { waiting, busy, entries } = chat;
   const last = entries[entries.length - 1];
+  const [dismissed, setDismissed] = useState<unknown>(null);
+  const reply = !waiting && last && last !== dismissed && (last.kind === "assistant" || last.kind === "error") ? last : undefined;
+  const long = reply !== undefined && (reply.text.length > DOCK_PREVIEW_CHARS || reply.text.split("\n").length > 4);
   return (
     <div className="dock space-y-2" aria-label="Assistant dock">
-      {waiting && <ProposalCard chat={chat} index={waiting.index} compact />}
-      {!waiting && last?.kind === "assistant" && <p className="card !py-2 text-sm">{last.text}</p>}
-      {!waiting && last?.kind === "error" && <p role="alert" className="card !py-2 text-sm" style={{ color: "var(--danger)" }}>{last.text}</p>}
+      {waiting && <div className="dock-scroll"><ProposalCard chat={chat} index={waiting.index} compact /></div>}
+      {reply && (
+        <div className="card flex items-start gap-2 !py-2 text-sm">
+          <div className="min-w-0 flex-1">
+            <p
+              role={reply.kind === "error" ? "alert" : undefined}
+              className="line-clamp-4 whitespace-pre-wrap break-words"
+              style={reply.kind === "error" ? { color: "var(--danger)" } : undefined}
+            >
+              {reply.text}
+            </p>
+            {long && <button className="mt-1 text-xs underline" onClick={onOpenChat}>Read the full reply</button>}
+          </div>
+          <button className="rail-btn !h-6 !w-6 shrink-0" aria-label="Dismiss reply" title="Dismiss" onClick={() => setDismissed(reply)}>×</button>
+        </div>
+      )}
       {busy && <p className="muted text-center text-xs">Thinking…</p>}
       <div className="card !p-2 shadow-lg"><Composer chat={chat} /></div>
     </div>

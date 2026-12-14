@@ -1,4 +1,4 @@
-import { lookStyle } from "./look";
+import { surfaceStyle, themed } from "./look";
 import { Markdown } from "./Markdown";
 import { buildCallTx, formatGnot } from "@pilotstudio/gno-client";
 import {
@@ -156,7 +156,10 @@ export function Preview({ app, wallet }: { app: RuntimeApp; wallet: WalletState 
   const ctx: Ctx = { app, results, scope, wallet, go, execute, busy, path, refresh: () => setTick((t) => t + 1) };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4" style={lookStyle(app.look)}>
+    <div
+      className={`mx-auto space-y-4 ${app.look.width === "wide" ? "max-w-5xl" : "max-w-2xl"} ${themed(app.look) ? "rounded-xl p-3" : ""}`}
+      style={surfaceStyle(app.look)}
+    >
       {confirming && <ConfirmSend summary={confirming.summary} onConfirm={() => confirming.resolve(true)} onCancel={() => confirming.resolve(false)} />}
       <header className="card flex flex-wrap items-center justify-between gap-3">
         <button className="flex items-center gap-2 text-left" onClick={() => go(app.homeRoute)}>
@@ -213,6 +216,42 @@ function Element({ el, ctx }: { el: RuntimeElement; ctx: Ctx }) {
     case "text":
     case "custom":
       return <p>{el.label}</p>;
+
+    case "hero":
+      return (
+        <section
+          className="relative overflow-hidden rounded-[calc(var(--radius)*2)] border px-6 py-10 text-center sm:py-14"
+          style={{ borderColor: "var(--line)", background: "var(--panel)" }}
+        >
+          {el.image && <img src={el.image} alt="" referrerPolicy="no-referrer" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-30" />}
+          <div className="relative mx-auto max-w-xl space-y-3">
+            <h2 className="text-3xl font-bold leading-tight sm:text-4xl">{el.label}</h2>
+            {el.body && <p className="muted text-base">{el.body}</p>}
+            {el.cta && el.navigateTo && (
+              <button className="btn !px-5 !py-2.5 !text-base" onClick={() => ctx.go(el.navigateTo!.route)}>{el.cta}</button>
+            )}
+          </div>
+        </section>
+      );
+
+    case "image":
+      return el.image ? (
+        <img src={el.image} alt={el.label} referrerPolicy="no-referrer" loading="lazy" className="w-full rounded-[calc(var(--radius)*1.5)] border object-cover" style={{ borderColor: "var(--line)", maxHeight: "24rem" }} />
+      ) : (
+        <p className="card muted text-sm">Add a picture address to show {el.label || "an image"}.</p>
+      );
+
+    case "callout":
+      return (
+        <aside
+          role="note"
+          className="rounded-[var(--radius)] border-l-4 px-4 py-3 text-sm"
+          style={{ borderColor: el.tone === "warning" ? "var(--warn)" : el.tone === "success" ? "var(--ok)" : "var(--accent)", background: "var(--panel)" }}
+        >
+          <p className="font-semibold">{el.label}</p>
+          {el.body && <p className="muted mt-0.5">{el.body}</p>}
+        </aside>
+      );
 
     case "nav":
       return (

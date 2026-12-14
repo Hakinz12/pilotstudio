@@ -33,6 +33,17 @@ DRY=1 ./deploy.sh poll <g1addr> <key>     # tests, then simulates the deploy and
 
 It works on a temporary copy, so your folder is not changed. It fills in your address in both the module path and the test file. Then in PilotStudio choose **New project** and pick the template, or use **Import realm** with `gno.land/r/<g1addr>/poll`.
 
+### Mainnet
+
+The same script can deploy to Gno.land mainnet (`gnoland-1`). That spends real GNOT and a deployed realm cannot be changed or removed, so it has to be asked for, and the script makes you type `mainnet` before it sends anything.
+
+```
+DRY=1 NETWORK=mainnet ./deploy.sh appstore <g1addr> <key>    # tests and simulates only, sends nothing
+NETWORK=mainnet ./deploy.sh appstore <g1addr> <key>          # tests, asks you to type "mainnet", then deploys
+```
+
+Your address needs GNOT on mainnet first (the simulation shows the real fee). Set `GAS_FEE` (default `35000ugnot`) if the network asks for more. After the deploy the script checks that the node can see the realm and prints the two lines the DoraHacks form asks for (deployment link and realm path).
+
 The studio's templates look for the realms under the account set in `apps/web/src/config.ts` (`TEMPLATE_REALM_OWNER`). Deploy them under that account, or change that value to your own address.
 
 ## Manual steps (what the script does)

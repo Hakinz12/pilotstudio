@@ -49,6 +49,30 @@ test("the chat and the live app collapse to strips, the choice survives a reload
   await expect(page.getByRole("region", { name: "AI assistant" })).toBeVisible();
 });
 
+test("a long reply in the collapsed chat stays a short preview that can be read in full or dismissed", async ({ page }) => {
+  const long = Array.from({ length: 60 }, (_, i) => `Line ${i + 1}: here is a long explanation of how the realm works.`).join("\n");
+  await page.route("**/api/assistant", (route) => route.fulfill({ json: { ok: true, text: long, history: [] } }));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/");
+  await waitForStudio(page);
+  await page.getByRole("button", { name: "Collapse AI assistant" }).click();
+  await page.getByLabel("Message").fill("explain it");
+  await page.getByRole("button", { name: "Send" }).click();
+  const dock = page.getByLabel("Assistant dock");
+  await expect(dock.getByText("Line 1:")).toBeVisible();
+  expect((await dock.boundingBox())!.height).toBeLessThan(720 * 0.4);
+  await expect(page.getByLabel("Message")).toBeVisible(); // the composer is still on screen
+
+  await dock.getByRole("button", { name: "Dismiss reply" }).click();
+  await expect(dock.getByText("Line 1:")).toHaveCount(0);
+
+  await page.getByLabel("Message").fill("again");
+  await page.getByRole("button", { name: "Send" }).click();
+  await dock.getByRole("button", { name: "Read the full reply" }).click();
+  await expect(page.getByRole("region", { name: "AI assistant" })).toBeVisible();
+  await expect(page.getByRole("log").getByText("Line 60:").last()).toBeVisible();
+});
+
 test("the assistant panel resizes with the keyboard and resets on double click", async ({ page }) => {
   await page.goto("/");
   await waitForStudio(page);
@@ -86,4 +110,34 @@ test("the Look button changes the app's colour straight away", async ({ page }) 
   await expect(dialog.getByRole("button", { name: "Use #a78bfa" })).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
+});
+
+test("design: the Look panel restyles the live app, and the designed template shows a banner", async ({ page }) => {
+  await page.goto("/");
+  await waitForStudio(page);
+  const live = page.getByRole("region", { name: "Live app" });
+  const surface = live.locator("div.mx-auto").first();
+  const before = await surface.evaluate((el) => getComputedStyle(el).backgroundColor);
+
+  await page.getByRole("button", { name: /Look/ }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Look of the app" });
+  await dialog.getByRole("button", { name: "Midnight" }).click();
+  await expect(dialog.getByRole("button", { name: "Midnight" })).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => surface.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(11, 16, 32)");
+  expect(before).not.toBe("rgb(11, 16, 32)");
+  await dialog.getByRole("group", { name: "Font" }).getByRole("button", { name: "Serif" }).click();
+  await expect.poll(() => surface.evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Georgia");
+  await dialog.getByRole("button", { name: "Match the studio" }).click();
+  await expect.poll(() => surface.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe("rgb(11, 16, 32)");
+  await page.keyboard.press("Escape");
+
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("new project");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: /Crowdfunding, designed/ }).first().click();
+  await expect(live.getByRole("heading", { name: "Fund ideas that matter" })).toBeVisible();
+  await expect(live.getByRole("button", { name: "Start a campaign" })).toBeVisible();
+  await expect(live.getByRole("note")).toContainText("Safe by design");
+  await live.getByRole("button", { name: "Start a campaign" }).click();
+  await expect(live.getByRole("heading", { name: /Create/i }).first()).toBeVisible();
 });

@@ -12,7 +12,7 @@
 
 1. Open the live link. The studio starts on a working crowdfunding app.
 2. In the AI chat, type a request (for example "add a page that shows only funded campaigns"). The AI proposes a change, shown **ghosted on the graph** first (green = new, amber = changed, red = removed). Click **Apply** to accept or **Reject** to drop it.
-3. Click **🎨 Look** to change the app's colour, logo and tagline, and watch the live app update. Collapse the AI chat or the live app to give the graph more room.
+3. Click **🎨 Look** to pick a colour scheme, font, corner style, page width, accent colour, logo and tagline, and watch the live app update. The **Crowdfunding, designed** template shows a finished look. Collapse the AI chat or the live app to give the graph more room.
 4. Open the **Realm** tab, describe a realm ("a raffle where tickets cost 1 GNOT") and get drafted code, tests and safety checks, plus a script that tests and deploys it.
 5. Press **Ctrl+K** to jump anywhere. Press **Ctrl+Z** to undo.
 6. Click **Share** for a link to the finished app and an `<iframe>` snippet to embed it.
@@ -32,7 +32,7 @@
 | **Real realm, live data** | The preview reads from and writes to a Gno realm. Reads go through the node's `vm/qeval_json`; writes are real transactions signed by Adena. |
 | **Import any realm** | Paste a `gno.land/r/...` path. PilotStudio reads the realm's functions and builds pages, forms and actions for it. |
 | **Finished-app page** | `/player.html` runs the app on its own, from a link. The whole app is stored inside the link. |
-| **Custom look** | Pick an accent colour, logo and tagline for the finished app. |
+| **Design the frontend** | Six colour schemes, four fonts, corner style, page width, accent, logo and tagline. Pages can use hero banners, pictures and highlighted notes, and the AI chat can design with them ("make it look like a premium fundraising site"). |
 | **Templates and projects** | Crowdfund, guestbook, poll, tip jar, RSVP, bounty board, auction, escrow, DAO treasury and on-chain website templates; save, rename, duplicate, export and import projects. |
 | **Explain view** | Plain-language description of what the app does, generated from the blueprint (no AI needed). |
 | **Quality of life** | Resizable panels, undo/redo, command palette, light and dark themes, works at phone width. |
@@ -74,10 +74,12 @@ The `guestbook`, `poll`, `tipjar` and `rsvp` realms, and the more complex `bount
 
 The studio's template gallery expects the realms under the account in `apps/web/src/config.ts` (`TEMPLATE_REALM_OWNER`). Deploy them under that account, or change that value to your own address.
 
+`templates/realms/deploy.sh` tests a realm with `gno test` and then deploys it. It targets the Onyx testnet by default, and `NETWORK=mainnet` sends the same realm to Gno.land mainnet (`gnoland-1`) after an explicit confirmation. `DRY=1` only simulates. See `templates/realms/README.md`.
+
 ## Tests
 
-- **Unit tests** (Vitest): 329 across the five packages, run with `pnpm test`.
-- **Browser tests** (Playwright): 30, run with `pnpm e2e`. They run the real app against a fake node, wallet and AI service, covering the ghost preview, apply and undo, share and embed, a Contribute call through the wallet, the Adena network check, and phone layout, collapsing panels, the Problems log with fix sessions, and reading a realm's source before signing, and the app gallery (browse, open a copy, publish, fork, like, unpublish).
+- **Unit tests** (Vitest): 337 across the five packages, run with `pnpm test`.
+- **Browser tests** (Playwright): 35, run with `pnpm e2e`. They run the real app against a fake node, wallet and AI service, covering the ghost preview, apply and undo, share and embed, a Contribute call through the wallet, the Adena network check, and phone layout, collapsing panels, the Problems log with fix sessions, and reading a realm's source before signing, and the app gallery (browse, open a copy, publish, fork, like, unpublish).
 - **CI** runs type checks, unit tests, the build and the browser tests on every push (`.github/workflows/ci.yml`).
 
 The browser tests use fakes. They do not replace trying the live app with a real wallet.
