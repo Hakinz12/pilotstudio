@@ -141,3 +141,13 @@ test("design: the Look panel restyles the live app, and the designed template sh
   await live.getByRole("button", { name: "Start a campaign" }).click();
   await expect(live.getByRole("heading", { name: /Create/i }).first()).toBeVisible();
 });
+
+test("Download the site explains itself on the development server, where there are no built files to copy", async ({ page }) => {
+  await page.goto("/");
+  await waitForStudio(page);
+  await page.getByRole("button", { name: "Share" }).click();
+  const dialog = page.getByRole("dialog", { name: "Share and embed" });
+  await dialog.getByRole("button", { name: "Download the site (.zip)" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("published studio");
+  await expect(dialog.getByRole("button", { name: "Download the site (.zip)" })).toBeEnabled();
+});

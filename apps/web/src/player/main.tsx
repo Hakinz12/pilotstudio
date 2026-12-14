@@ -7,11 +7,23 @@ import { surfaceStyle, themed } from "../preview/look";
 import { PreviewBoundary } from "../preview/Boundary";
 import { useWallet } from "../wallet";
 import { decodeBlueprint } from "./share";
+import { SITE_GLOBAL } from "./exportSite";
 import "../index.css";
 
 type Loaded = { blueprint: Blueprint } | { error: string } | undefined;
 
+/** A downloaded site carries its app inside index.html; that wins over anything in the address or storage. */
+const embedded = (): unknown => (window as unknown as Record<string, unknown>)[SITE_GLOBAL];
+const EXPORTED = embedded() !== undefined;
+
 async function load(): Promise<Loaded> {
+  if (EXPORTED) {
+    try {
+      return { blueprint: parseBlueprint(embedded()) };
+    } catch (e) {
+      return { error: e instanceof Error ? e.message : "This site's app data could not be read." };
+    }
+  }
   const hash = location.hash.match(/^#bp=(.+)$/)?.[1];
   try {
     if (hash) return { blueprint: await decodeBlueprint(hash) };
@@ -68,7 +80,7 @@ function Player() {
       )}
       {loaded && "blueprint" in loaded && compiled && (
         <>
-          {!EMBED && <header className="mb-3">
+          {!EMBED && !EXPORTED && <header className="mb-3">
             <h1 className="text-xl font-bold">{loaded.blueprint.name}</h1>
             <p className="muted text-xs">Live on {loaded.blueprint.network.chainId} · built with PilotStudio</p>
           </header>}

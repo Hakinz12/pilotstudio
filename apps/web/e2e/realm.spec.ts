@@ -54,3 +54,23 @@ test("a draft with errors cannot be downloaded", async ({ page }) => {
   await page.getByRole("button", { name: "Write the realm" }).click();
   await expect(page.getByRole("button", { name: "Download realm-notes.sh" })).toBeDisabled();
 });
+
+test("the app's front page can be generated as a realm without any AI, and deployed with the usual script", async ({ page }) => {
+  let aiCalled = false;
+  await page.route("**/api/realm", (route) => { aiCalled = true; return route.abort(); });
+  await page.goto("/");
+  await waitForStudio(page);
+  await page.getByRole("button", { name: "Realm", exact: true }).click();
+  await page.getByRole("button", { name: /Generate the front page of/ }).click();
+
+  await expect(page.getByLabel("Realm code")).toContainText("func Render(path string) string");
+  await expect(page.getByLabel("Realm code")).toContainText("package crowdfund_ui");
+  await expect(page.getByText("The front page of Crowdfund").first()).toBeVisible();
+  await expect(page.getByText("Live data is not copied into the page")).toBeVisible();
+  await page.getByRole("button", { name: /_test.gno/ }).click();
+  await expect(page.getByLabel("Test code")).toContainText("TestEveryPageRenders");
+  await page.getByPlaceholder("g1…").fill("g1ftlysm769gg8zzda6egdq3jr8n9jmkkdgwqmyw");
+  await page.getByPlaceholder("mykey").fill("main");
+  await expect(page.getByText("bash ~/Downloads/realm-crowdfund_ui.sh g1ftlysm769gg8zzda6egdq3jr8n9jmkkdgwqmyw main")).toBeVisible();
+  expect(aiCalled).toBe(false);
+});

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { generateGnoUi, type RuntimeApp } from "@pilotstudio/runtime";
 import { EXAMPLES, deployScript, isG1, realmPathFor, scriptName, type Draft } from "./bundle";
 
 interface Finding {
@@ -39,10 +40,12 @@ const download = (name: string, text: string) => {
 
 interface Props {
   onImport(path: string): void;
+  /** The app being built, when it compiles: the source of the front page that can be put on chain. */
+  app?: RuntimeApp | undefined;
 }
 
 /** Describe a realm, get a drafted realm with tests and checks, and a script that tests and deploys it. */
-export function RealmTab({ onImport }: Props) {
+export function RealmTab({ onImport, app }: Props) {
   const [saved, setSaved] = useState<Saved>(load);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -85,6 +88,22 @@ export function RealmTab({ onImport }: Props) {
     }
   };
 
+  /** The app's pages as a realm of their own: no AI involved, so it is the same every time. */
+  const makeFrontPage = () => {
+    if (!app) return;
+    const ui = generateGnoUi(app);
+    const say = ui.notes.length > 0 ? `About this page:\n${ui.notes.map((n) => `• ${n}`).join("\n")}` : undefined;
+    setSaved((s) => ({
+      ...s,
+      history: [],
+      findings: [],
+      draft: { name: ui.name, summary: `The front page of ${app.title}: its design, content and menu, served by the realm itself at its own address on gno.land. No hosting needed.`, code: ui.code, test: ui.test },
+      ...(say ? { say } : {}),
+    }));
+    setFile("code");
+    setError(undefined);
+  };
+
   const copy = async (label: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -123,6 +142,11 @@ export function RealmTab({ onImport }: Props) {
         {busy && <p className="muted text-sm">This can take up to a minute.</p>}
         {error && <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{error}</p>}
         {saved.say && <p className="whitespace-pre-wrap text-sm">{saved.say}</p>}
+        <div className="space-y-2 border-t pt-3" style={{ borderColor: "var(--line)" }}>
+          <h3 className="text-sm font-semibold">Put this app's front page on chain</h3>
+          <p className="muted text-sm">Turns the pages, design and menu of the app you are building into a small realm that serves them itself, so the app has a home on gno.land with no website to host. Live data and transactions open the app's own realm.</p>
+          <button className="btn" onClick={makeFrontPage} disabled={!app}>{app ? `Generate the front page of ${app.title}` : "Fix the app's problems first"}</button>
+        </div>
         <p className="muted text-xs">AI-written code is not audited. Use it on the testnet, read it before you deploy, and don't put real funds in it.</p>
       </section>
 

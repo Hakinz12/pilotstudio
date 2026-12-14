@@ -212,7 +212,7 @@ export function App() {
   );
   const explanation = useMemo(() => (compiled.ok ? explainApp(compiled.app) : undefined), [compiled]);
   const explainPane = explanation ? <ExplainView explanation={explanation} /> : <div className="card">Fix the blueprint problems first, then this page can explain the app.</div>;
-  const realmPane = <RealmTab onImport={(path) => setImporting({ path })} />;
+  const realmPane = <RealmTab onImport={(path) => setImporting({ path })} app={compiled.ok ? compiled.app : undefined} />;
   const codePane = <JsonEditor key={blueprint.id} blueprint={blueprint} onApply={setBlueprint} />;
 
   const walletLabel = wallet.address ? `${wallet.address.slice(0, 7)}…${wallet.address.slice(-4)}` : undefined;
@@ -287,7 +287,7 @@ export function App() {
         </div>
       )}
       {look && <LookPopover blueprint={blueprint} onChange={setBlueprint} onClose={() => setLook(false)} />}
-      {share && <ShareDialog name={blueprint.name} url={share.url} onClose={() => setShare(undefined)} />}
+      {share && <ShareDialog name={blueprint.name} blueprint={blueprint} url={share.url} onClose={() => setShare(undefined)} />}
       {registry && <RegistryDialog blueprint={blueprint} wallet={wallet} tab={registry.tab} {...(registry.focusId !== undefined ? { focusId: registry.focusId } : {})} onOpenCopy={openCopy} onClose={() => setRegistry(undefined)} />}
       {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}
       {welcome && (

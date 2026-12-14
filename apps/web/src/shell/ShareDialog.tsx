@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
+import type { Blueprint } from "@pilotstudio/blueprint";
+import { downloadSite } from "../player/exportSite";
 import { embedSnippet, embedUrl } from "../player/share";
 
 interface Props {
   name: string;
+  /** The app to export as a downloadable site. */
+  blueprint?: Blueprint;
   /** Link to the finished app, or undefined while it is still being built. */
   url: string | undefined;
   onClose(): void;
@@ -35,7 +39,21 @@ function CopyRow({ label, value, multiline }: { label: string; value: string; mu
 }
 
 /** Share the finished app as a link, or embed it in any page with an iframe. */
-export function ShareDialog({ name, url, onClose }: Props) {
+export function ShareDialog({ name, blueprint, url, onClose }: Props) {
+  const [exporting, setExporting] = useState<"idle" | "busy" | "done">("idle");
+  const [exportError, setExportError] = useState<string>();
+  const download = async () => {
+    if (!blueprint) return;
+    setExporting("busy");
+    setExportError(undefined);
+    try {
+      await downloadSite(blueprint);
+      setExporting("done");
+    } catch (e) {
+      setExporting("idle");
+      setExportError(e instanceof Error ? e.message : "The site could not be built.");
+    }
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -62,6 +80,16 @@ export function ShareDialog({ name, url, onClose }: Props) {
               <a className="btn" href={url} target="_blank" rel="noopener noreferrer">Open app</a>
               <a className="btn-quiet" href={embedUrl(url)} target="_blank" rel="noopener noreferrer">Open embed view</a>
             </div>
+            {blueprint && (
+              <div className="space-y-1 border-t pt-3" style={{ borderColor: "var(--line)" }}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button className="btn" onClick={() => void download()} disabled={exporting === "busy"}>{exporting === "busy" ? "Building…" : "Download the site (.zip)"}</button>
+                  <span className="muted text-xs">Your own copy of the website, with its design. Host it anywhere.</span>
+                </div>
+                {exporting === "done" && <p role="status" className="text-xs">Downloaded. The folder's README.txt says how to put it online.</p>}
+                {exportError && <p role="alert" className="text-xs" style={{ color: "var(--danger)" }}>{exportError}</p>}
+              </div>
+            )}
             <p className="muted text-xs">Embedded apps need the visitor's Adena wallet to be available inside the frame. If a site's own settings block that, link to the app instead. Every transaction still asks for confirmation first.</p>
           </>
         )}
