@@ -119,6 +119,8 @@ PilotStudio also uses AI at runtime: the assistant in the chat calls a language 
 
 A transaction sent from PilotStudio on the Onyx testnet (publishing the DAO app to the on-chain gallery): [286f8348…a178d48 on GnoScan](https://gnoscan.io/transactions/details?chainId=onyx-1&txhash=286f83484cd62e60dc59a8efae24c2323c7320cb79a987add38788a14a178d48).
 
+The DAO realm's own page on the Onyx testnet: [gno.land/r/g1ftlysm769gg8zzda6egdq3jr8n9jmkkdgwqmyw/dao](https://onyx.testnets.gno.land/r/g1ftlysm769gg8zzda6egdq3jr8n9jmkkdgwqmyw/dao).
+
 ## Credits
 
 Built with [Gno.land](https://gno.land), React, Vite, Tailwind, React Flow, CodeMirror and Playwright. The `counter` template is the official `gno.land/r/demo/counter` example (Apache-2.0).
