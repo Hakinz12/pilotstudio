@@ -2,7 +2,7 @@
 
 **Build Gno.land apps by talking to them.** Describe what you want to an AI, shape it on a visual graph, or edit it as JSON. All three change the same app, and a live preview talks to a real realm on the Gno.land **Onyx testnet**.
 
-**Live:** https://pilotstudio.vercel.app  ·  **Repo:** https://github.com/Hakinz12/pilotstudio  ·  Built for the Gnome Tavern hackathon.
+**Live:** https://pilotstudio.vercel.app  ·  **Demo video:** https://youtu.be/jSFDuXwiv08  ·  **Repo:** https://github.com/Hakinz12/pilotstudio  ·  Built for the Gnome Tavern hackathon. The demo voiceover is AI-generated.
 
 > Testnet only (Onyx). Not affiliated with or endorsed by Gno.land / Gnolang.
 
