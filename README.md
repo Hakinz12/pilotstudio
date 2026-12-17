@@ -121,6 +121,8 @@ A transaction sent from PilotStudio on the Onyx testnet (publishing the DAO app 
 
 The DAO realm's own page on the Onyx testnet: [gno.land/r/g1ftlysm769gg8zzda6egdq3jr8n9jmkkdgwqmyw/dao](https://onyx.testnets.gno.land/r/g1ftlysm769gg8zzda6egdq3jr8n9jmkkdgwqmyw/dao).
 
+**Mainnet (Gno.land `gnoland-1`):** the DAO realm is deployed and enabled at [gno.land/r/g1ftlysm769gg8zzda6egdq3jr8n9jmkkdgwqmyw/dao](https://gno.land/r/g1ftlysm769gg8zzda6egdq3jr8n9jmkkdgwqmyw/dao), deployed with the same key as on testnet (block 2344758, tx hash `9e464915fe20aa4ae23d42bc2c0a5ecd4033790b082bd8212b19f706425a3ce4`). The studio app itself still talks to the Onyx testnet.
+
 ## Credits
 
 Built with [Gno.land](https://gno.land), React, Vite, Tailwind, React Flow, CodeMirror and Playwright. The `counter` template is the official `gno.land/r/demo/counter` example (Apache-2.0).
